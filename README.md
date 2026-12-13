@@ -1,6 +1,6 @@
 # Second Brain (Go + Wails + SQLite)
 
-Herramienta personal liviana (desarrollada con asistencia de IA / *vibecoding* para uso propio): bloc de notas rápido flotante + lanzador de rutas y comandos en un único `.exe` nativo de Windows.
+Herramienta personal liviana (desarrollada con asistencia de IA para uso propio): bloc de notas rápido flotante + lanzador de rutas y comandos en un único `.exe` nativo de Windows.
 
 ## Funciones
 - **Atajo global**: `Ctrl Derecho + Shift Derecho` para mostrar / ocultar desde cualquier ventana (`Esc` oculta rápido).
