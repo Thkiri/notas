@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' wails:; script-src 'self' 'unsafe-inline' wails:; style-src 'self' 'unsafe-inline' wails:; img-src 'self' data:; connect-src 'self' wails:;" />
+  <title>Second Brain</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top bar (draggable in Wails) -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-name">Second Brain</span>
+        <div class="mode-tabs">
+          <button class="mode-tab active" id="tabNotes" data-tab="notes" title="Notas rápidas (Ctrl+1)">Notas</button>
+          <button class="mode-tab" id="tabShortcuts" data-tab="shortcuts" title="Rutas y comandos (Ctrl+2)">Rutas y Comandos</button>
+        </div>
+        <span class="hotkey-pill" id="hotkeyPill" title="Atajo global para mostrar u ocultar">Ctrl Der + Shift Der</span>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="save-status" id="saveStatus">Listo</span>
+        <button class="icon-btn" id="btnExport" title="Exportar todas las notas a carpeta exports_md/">
+          Exportar .md
+        </button>
+        <button class="icon-btn" id="btnHide" title="Ocultar ventana (Esc)">
+          Ocultar
+        </button>
+        <button class="icon-btn danger" id="btnQuit" title="Cerrar completamente la app">
+          ×
+        </button>
+      </div>
+    </header>
+
+    <!-- VIEW 1: NOTES -->
+    <div class="workspace" id="notesView">
+      <aside class="sidebar">
+        <div class="search-row">
+          <input
+            type="text"
+            id="searchInput"
+            placeholder="Buscar notas... (Ctrl+K)"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button class="primary-btn" id="btnNew" title="Nueva nota (Ctrl+N)">+</button>
+        </div>
+
+        <div class="tags-bar" id="tagsBar"></div>
+        <div class="notes-list" id="notesList"></div>
+      </aside>
+
+      <main class="editor-pane">
+        <div class="editor-toolbar">
+          <div class="editor-tags" id="activeTags"></div>
+          <div class="toolbar-buttons">
+            <button class="tool-btn" id="btnUndo" title="Deshacer último cambio (Ctrl+Z)" disabled>↶ Deshacer</button>
+            <button class="tool-btn" id="btnPin" title="Fijar nota">☆ Fijar</button>
+            <button class="tool-btn" id="btnPreview" title="Vista previa Markdown (Ctrl+M)">Vista</button>
+            <button class="tool-btn" id="btnCopy" title="Copiar contenido">Copiar</button>
+            <button class="tool-btn danger" id="btnDelete" title="Eliminar nota">Borrar</button>
+          </div>
+        </div>
+
+        <textarea
+          id="editor"
+          placeholder="Escribe una idea, pega código o usa #tags... (se guarda automáticamente)"
+          spellcheck="false"
+        ></textarea>
+
+        <div id="preview" class="markdown-preview hidden"></div>
+
+        <footer class="editor-footer">
+          <span id="noteStats">0 palabras</span>
+          <span class="footer-hints">Esc ocultar · Ctrl+N nueva · Ctrl+K buscar · Ctrl+1/2 pestañas</span>
+        </footer>
+      </main>
+    </div>
+
+    <!-- VIEW 2: SHORTCUTS / RUTAS Y COMANDOS -->
+    <div class="shortcuts-view hidden" id="shortcutsView">
+      <div class="shortcuts-top">
+        <input
+          type="text"
+          id="shortcutSearch"
+          placeholder="Filtrar rutas, comandos o categorías (ej. aiko, proyectos)..."
+          autocomplete="off"
+          spellcheck="false"
+        />
+      </div>
+
+      <form class="shortcut-form" id="shortcutForm">
+        <input type="text" id="scName" placeholder="Nombre (ej. Carpeta Aiko)" required />
+        <select id="scKind">
+          <option value="path">Ruta / Carpeta</option>
+          <option value="command">Comando (PowerShell)</option>
+          <option value="url">URL / App</option>
+        </select>
+        <input type="text" id="scTarget" placeholder="C:\ruta\o\comando o https://..." required />
+        <input type="text" id="scCategory" placeholder="Categoría (ej. aiko)" />
+        <button type="submit" class="primary-btn wide">Agregar</button>
+      </form>
+
+      <div class="shortcuts-list" id="shortcutsList"></div>
+
+      <footer class="editor-footer">
+        <span id="shortcutsStats">0 accesos guardados</span>
+        <span class="footer-hints">Guardados en tabla shortcuts de notes.db (listos para migrar a Aiko)</span>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Custom confirmation modal -->
+  <div class="modal-backdrop hidden" id="confirmModal">
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <div class="modal-title" id="confirmTitle">Confirmar eliminación</div>
+      <div class="modal-body" id="confirmMessage">¿Seguro que quieres eliminar este elemento?</div>
+      <div class="modal-actions">
+        <button class="tool-btn" id="btnConfirmCancel">Cancelar</button>
+        <button class="tool-btn danger-solid" id="btnConfirmOk">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
