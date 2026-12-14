@@ -848,6 +848,107 @@ body.theme-night .markdown-preview .tag-inline {
   padding: 0 10px 8px;
 }
 
+.settings-modal-card {
+  width: 520px;
+  max-width: 94vw;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-body {
+  padding: 4px 10px 10px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settings-section {
+  border-top: 1px solid var(--shadow);
+  border-left: 1px solid var(--shadow);
+  border-right: 1px solid var(--light);
+  border-bottom: 1px solid var(--light);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settings-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.settings-row select {
+  min-width: 190px;
+}
+
+.settings-checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 10px;
+  font-size: 11px;
+}
+
+.settings-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.keybindings-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kb-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.kb-label {
+  flex: 1;
+  color: var(--text);
+}
+
+.kb-input {
+  width: 140px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.kb-input.recording {
+  background: var(--sel-bg);
+  color: var(--sel-text);
+}
+
+.settings-actions {
+  justify-content: space-between;
+  padding: 6px 10px 8px;
+  border-top: 1px solid var(--shadow);
+}
+
+.settings-actions-right {
+  display: flex;
+  gap: 6px;
+}
+
 /* Classic tooltip-style Toast */
 .toast {
   position: fixed;

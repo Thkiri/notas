@@ -36,6 +36,57 @@ const Bridge = {
   openBridgeItemFile: (id) => Bridge._api().OpenBridgeItemFile(id),
   openBridgeInbox: () => Bridge._api().OpenBridgeInbox(),
   deleteBridgeItem: (id) => Bridge._api().DeleteBridgeItem(id),
+  getSettings: () => Bridge._api().GetSettings(),
+  saveSettings: (settings) => Bridge._api().SaveSettings(settings),
+  resetSettings: () => Bridge._api().ResetSettings(),
+};
+
+const DEFAULT_SETTINGS = {
+  global_hotkey: "rctrl+rshift",
+  default_tab: "notes",
+  always_on_top: false,
+  start_sidebar_hidden: false,
+  show_status_bar: true,
+  tabs: { shortcuts: true, bridge: true },
+  buttons: {
+    sidebar: true,
+    theme: true,
+    export: true,
+    undo: true,
+    pin: true,
+    preview: true,
+    copy: true,
+    delete: true,
+  },
+  keybindings: {
+    hide: "Escape",
+    new_note: "Ctrl+N",
+    search: "Ctrl+K",
+    preview: "Ctrl+M",
+    toggle_sidebar: "Ctrl+\\",
+    tab_notes: "Ctrl+1",
+    tab_shortcuts: "Ctrl+2",
+    tab_bridge: "Ctrl+3",
+  },
+};
+
+const KEYBINDING_LABELS = [
+  ["hide", "Ocultar ventana"],
+  ["new_note", "Nueva nota"],
+  ["search", "Enfocar buscador"],
+  ["preview", "Alternar vista previa"],
+  ["toggle_sidebar", "Mostrar/ocultar lista lateral"],
+  ["tab_notes", "Ir a pestaña Notas"],
+  ["tab_shortcuts", "Ir a pestaña Rutas"],
+  ["tab_bridge", "Ir a pestaña Puente"],
+];
+
+const HOTKEY_LABELS = {
+  "rctrl+rshift": "Ctrl Der + Shift Der",
+  "alt+space": "Alt + Espacio",
+  "ctrl+alt+n": "Ctrl + Alt + N",
+  "ctrl+shift+space": "Ctrl + Shift + Espacio",
+  disabled: "Solo bandeja",
 };
 
 const state = {
@@ -44,6 +95,8 @@ const state = {
   tags: [],
   shortcuts: [],
   bridgeState: null,
+  settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+  draftKeybindings: {},
   activeNoteId: null,
   searchQuery: "",
   shortcutQuery: "",
@@ -86,6 +139,7 @@ const el = {
   btnCopy: document.getElementById("btnCopy"),
   btnDelete: document.getElementById("btnDelete"),
   btnExport: document.getElementById("btnExport"),
+  btnSettings: document.getElementById("btnSettings"),
   btnHide: document.getElementById("btnHide"),
   btnQuit: document.getElementById("btnQuit"),
   shortcutSearch: document.getElementById("shortcutSearch"),
@@ -109,13 +163,36 @@ const el = {
   cfgTgToken: document.getElementById("cfgTgToken"),
   cfgTgUserId: document.getElementById("cfgTgUserId"),
   btnCopyUrl: document.getElementById("btnCopyUrl"),
+  btnToggleUrl: document.getElementById("btnToggleUrl"),
   btnCopyToken: document.getElementById("btnCopyToken"),
+  btnToggleToken: document.getElementById("btnToggleToken"),
   btnRegenToken: document.getElementById("btnRegenToken"),
   btnSaveBridgeCfg: document.getElementById("btnSaveBridgeCfg"),
   btnClearTg: document.getElementById("btnClearTg"),
   bridgeList: document.getElementById("bridgeList"),
   bridgeSendForm: document.getElementById("bridgeSendForm"),
   bridgeSendInput: document.getElementById("bridgeSendInput"),
+  statusBar: document.getElementById("statusBar"),
+  settingsModal: document.getElementById("settingsModal"),
+  setDefaultTab: document.getElementById("setDefaultTab"),
+  setTabShortcuts: document.getElementById("setTabShortcuts"),
+  setTabBridge: document.getElementById("setTabBridge"),
+  setStartSidebarHidden: document.getElementById("setStartSidebarHidden"),
+  setShowStatusBar: document.getElementById("setShowStatusBar"),
+  setAlwaysOnTop: document.getElementById("setAlwaysOnTop"),
+  setBtnSidebar: document.getElementById("setBtnSidebar"),
+  setBtnTheme: document.getElementById("setBtnTheme"),
+  setBtnExport: document.getElementById("setBtnExport"),
+  setBtnUndo: document.getElementById("setBtnUndo"),
+  setBtnPin: document.getElementById("setBtnPin"),
+  setBtnPreview: document.getElementById("setBtnPreview"),
+  setBtnCopy: document.getElementById("setBtnCopy"),
+  setBtnDelete: document.getElementById("setBtnDelete"),
+  setGlobalHotkey: document.getElementById("setGlobalHotkey"),
+  keybindingsGrid: document.getElementById("keybindingsGrid"),
+  btnSettingsReset: document.getElementById("btnSettingsReset"),
+  btnSettingsSave: document.getElementById("btnSettingsSave"),
+  btnSettingsCancel: document.getElementById("btnSettingsCancel"),
   confirmModal: document.getElementById("confirmModal"),
   confirmTitle: document.getElementById("confirmTitle"),
   confirmMessage: document.getElementById("confirmMessage"),
@@ -520,12 +597,13 @@ function renderBridge() {
   const cfg = bs.config || {};
   const items = bs.items || [];
 
-  // Wi-Fi status pill
+  // Wi-Fi status pill (hide IP naturally from main view for privacy)
   if (st.http_running) {
-    el.bridgeWifiStatus.textContent = `Wi-Fi: ${st.http_url}`;
+    el.bridgeWifiStatus.textContent = "Wi-Fi: activo";
     el.bridgeWifiStatus.className = "bridge-pill ok";
   } else if (st.http_error) {
-    el.bridgeWifiStatus.textContent = `Wi-Fi: ${st.http_error}`;
+    el.bridgeWifiStatus.textContent = "Wi-Fi: error";
+    el.bridgeWifiStatus.title = st.http_error;
     el.bridgeWifiStatus.className = "bridge-pill err";
   } else {
     el.bridgeWifiStatus.textContent = "Wi-Fi: apagado";
@@ -956,6 +1034,24 @@ function bindEvents() {
   el.btnBridgeConfig.addEventListener("click", () => {
     const hidden = el.bridgeConfigPanel.classList.toggle("hidden");
     el.btnBridgeConfig.classList.toggle("active", !hidden);
+    if (hidden) {
+      el.cfgHttpUrl.type = "password";
+      el.btnToggleUrl.textContent = "Ver";
+      el.cfgHttpToken.type = "password";
+      el.btnToggleToken.textContent = "Ver";
+    }
+  });
+
+  el.btnToggleUrl.addEventListener("click", () => {
+    const show = el.cfgHttpUrl.type === "password";
+    el.cfgHttpUrl.type = show ? "text" : "password";
+    el.btnToggleUrl.textContent = show ? "Ocultar" : "Ver";
+  });
+
+  el.btnToggleToken.addEventListener("click", () => {
+    const show = el.cfgHttpToken.type === "password";
+    el.cfgHttpToken.type = show ? "text" : "password";
+    el.btnToggleToken.textContent = show ? "Ocultar" : "Ver";
   });
 
   el.btnBridgeInbox.addEventListener("click", async () => {
@@ -1099,7 +1195,70 @@ function bindEvents() {
     }
   });
 
-  // Global keyboard shortcuts inside window
+  // --- Settings Modal events ---
+  el.btnSettings.addEventListener("click", () => openSettingsModal());
+  el.btnSettingsCancel.addEventListener("click", () => closeSettingsModal());
+  el.settingsModal.addEventListener("click", (e) => {
+    if (e.target === el.settingsModal) closeSettingsModal();
+  });
+
+  el.keybindingsGrid.addEventListener("click", (e) => {
+    const clearBtn = e.target.closest("button[data-kb-clear]");
+    if (!clearBtn) return;
+    const key = clearBtn.dataset.kbClear;
+    state.draftKeybindings[key] = "";
+    const input = el.keybindingsGrid.querySelector(`input[data-kb-key="${key}"]`);
+    if (input) input.value = "";
+  });
+
+  el.keybindingsGrid.addEventListener("keydown", (e) => {
+    const input = e.target.closest("input[data-kb-key]");
+    if (!input) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const combo = formatKeyEvent(e);
+    if (!combo) return;
+    const key = input.dataset.kbKey;
+    state.draftKeybindings[key] = combo;
+    input.value = combo;
+  });
+
+  el.btnSettingsSave.addEventListener("click", async () => {
+    const payload = collectSettingsFromModal();
+    if (!Bridge.isReady()) {
+      applySettings(payload);
+      closeSettingsModal();
+      return;
+    }
+    try {
+      const saved = await Bridge.saveSettings(payload);
+      applySettings(saved);
+      closeSettingsModal();
+      showToast("Ajustes guardados");
+    } catch (err) {
+      reportError("Error guardando ajustes", err);
+    }
+  });
+
+  el.btnSettingsReset.addEventListener("click", async () => {
+    const ok = await showConfirm(
+      "Restaurar ajustes",
+      "¿Volver todas las vistas, botones y atajos a los valores por defecto?"
+    );
+    if (!ok) return;
+    try {
+      const saved = Bridge.isReady()
+        ? await Bridge.resetSettings()
+        : JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+      applySettings(saved);
+      populateSettingsModal(saved);
+      showToast("Ajustes restaurados");
+    } catch (err) {
+      reportError("Error restaurando ajustes", err);
+    }
+  });
+
+  // Global keyboard shortcuts inside window (driven by user settings)
   window.addEventListener("keydown", async (e) => {
     if (!el.confirmModal.classList.contains("hidden")) {
       if (e.key === "Escape") {
@@ -1111,53 +1270,232 @@ function bindEvents() {
       }
       return;
     }
-    if (e.key === "Escape") {
+    if (!el.settingsModal.classList.contains("hidden")) {
+      if (e.key === "Escape" && !e.target.closest("input[data-kb-key]")) {
+        e.preventDefault();
+        closeSettingsModal();
+      }
+      return;
+    }
+
+    const kb = (state.settings && state.settings.keybindings) || DEFAULT_SETTINGS.keybindings;
+    const tabs = (state.settings && state.settings.tabs) || DEFAULT_SETTINGS.tabs;
+
+    if (matchesShortcut(e, kb.hide)) {
       e.preventDefault();
       await flushPendingSave();
       if (Bridge.isReady()) await Bridge.hideWindow();
       return;
     }
-    if (e.ctrlKey && e.key === "1") {
+    if (matchesShortcut(e, kb.tab_notes)) {
       e.preventDefault();
       switchTab("notes");
       return;
     }
-    if (e.ctrlKey && e.key === "2") {
+    if (tabs.shortcuts !== false && matchesShortcut(e, kb.tab_shortcuts)) {
       e.preventDefault();
       switchTab("shortcuts");
       return;
     }
-    if (e.ctrlKey && e.key === "3") {
+    if (tabs.bridge !== false && matchesShortcut(e, kb.tab_bridge)) {
       e.preventDefault();
       switchTab("bridge");
       return;
     }
-    if (e.ctrlKey && e.key.toLowerCase() === "n") {
+    if (matchesShortcut(e, kb.new_note)) {
       e.preventDefault();
       await createAndFocusNote();
       return;
     }
-    if (e.ctrlKey && e.key.toLowerCase() === "k") {
+    if (matchesShortcut(e, kb.search)) {
       e.preventDefault();
       if (state.tab === "notes") {
         el.searchInput.focus();
         el.searchInput.select();
-      } else {
+      } else if (state.tab === "shortcuts") {
         el.shortcutSearch.focus();
         el.shortcutSearch.select();
       }
       return;
     }
-    if (e.ctrlKey && e.key === "\\") {
+    if (matchesShortcut(e, kb.toggle_sidebar)) {
       e.preventDefault();
       el.notesView.classList.toggle("sidebar-collapsed");
       return;
     }
-    if (e.ctrlKey && e.key.toLowerCase() === "m" && state.tab === "notes") {
+    if (state.tab === "notes" && matchesShortcut(e, kb.preview)) {
       e.preventDefault();
       setPreviewMode(!state.previewMode);
     }
   });
+}
+
+function normalizeKeyName(key) {
+  if (!key) return "";
+  if (key === " ") return "Space";
+  if (key.length === 1) return key.toUpperCase();
+  if (key === "Esc") return "Escape";
+  return key;
+}
+
+function formatKeyEvent(e) {
+  const k = e.key;
+  if (k === "Control" || k === "Shift" || k === "Alt" || k === "Meta") return "";
+  const parts = [];
+  if (e.ctrlKey) parts.push("Ctrl");
+  if (e.altKey) parts.push("Alt");
+  if (e.shiftKey) parts.push("Shift");
+  parts.push(normalizeKeyName(k));
+  return parts.join("+");
+}
+
+function matchesShortcut(e, combo) {
+  const raw = String(combo || "").trim();
+  if (!raw) return false;
+  const parts = raw.split("+").map((p) => p.trim()).filter(Boolean);
+  if (!parts.length) return false;
+
+  let wantCtrl = false;
+  let wantAlt = false;
+  let wantShift = false;
+  let targetKey = "";
+
+  for (const p of parts) {
+    const low = p.toLowerCase();
+    if (low === "ctrl" || low === "control") wantCtrl = true;
+    else if (low === "alt") wantAlt = true;
+    else if (low === "shift") wantShift = true;
+    else targetKey = normalizeKeyName(p);
+  }
+  if (!targetKey) return false;
+  return (
+    Boolean(e.ctrlKey) === wantCtrl &&
+    Boolean(e.altKey) === wantAlt &&
+    Boolean(e.shiftKey) === wantShift &&
+    normalizeKeyName(e.key).toLowerCase() === targetKey.toLowerCase()
+  );
+}
+
+function applySettings(rawSettings, isInitial = false) {
+  const merged = {
+    ...DEFAULT_SETTINGS,
+    ...(rawSettings || {}),
+    tabs: { ...DEFAULT_SETTINGS.tabs, ...((rawSettings && rawSettings.tabs) || {}) },
+    buttons: { ...DEFAULT_SETTINGS.buttons, ...((rawSettings && rawSettings.buttons) || {}) },
+    keybindings: {
+      ...DEFAULT_SETTINGS.keybindings,
+      ...((rawSettings && rawSettings.keybindings) || {}),
+    },
+  };
+  state.settings = merged;
+
+  // Tabs visibility
+  el.tabShortcuts.classList.toggle("hidden", !merged.tabs.shortcuts);
+  el.tabBridge.classList.toggle("hidden", !merged.tabs.bridge);
+  if (state.tab === "shortcuts" && !merged.tabs.shortcuts) switchTab("notes");
+  if (state.tab === "bridge" && !merged.tabs.bridge) switchTab("notes");
+
+  // Buttons & statusbar visibility
+  const btnMap = {
+    sidebar: el.btnToggleSidebar,
+    theme: el.btnTheme,
+    export: el.btnExport,
+    undo: el.btnUndo,
+    pin: el.btnPin,
+    preview: el.btnPreview,
+    copy: el.btnCopy,
+    delete: el.btnDelete,
+  };
+  for (const [key, node] of Object.entries(btnMap)) {
+    if (node) node.classList.toggle("hidden", merged.buttons[key] === false);
+  }
+  if (el.statusBar) {
+    el.statusBar.classList.toggle("hidden", merged.show_status_bar === false);
+  }
+
+  // Status bar hint reflects actual configured shortcuts
+  const globalLabel = HOTKEY_LABELS[merged.global_hotkey] || "Ctrl Der + Shift Der";
+  const hints = [globalLabel];
+  if (merged.keybindings.hide) hints.push(`${merged.keybindings.hide} ocultar`);
+  if (merged.keybindings.new_note) hints.push(`${merged.keybindings.new_note} nueva`);
+  el.hotkeyPill.textContent = hints.join(" · ");
+
+  if (isInitial) {
+    el.notesView.classList.toggle("sidebar-collapsed", Boolean(merged.start_sidebar_hidden));
+    const startTab =
+      merged.default_tab === "shortcuts" && merged.tabs.shortcuts
+        ? "shortcuts"
+        : merged.default_tab === "bridge" && merged.tabs.bridge
+        ? "bridge"
+        : "notes";
+    if (startTab !== "notes") switchTab(startTab);
+  }
+}
+
+function populateSettingsModal(s) {
+  el.setDefaultTab.value = s.default_tab || "notes";
+  el.setTabShortcuts.checked = s.tabs.shortcuts !== false;
+  el.setTabBridge.checked = s.tabs.bridge !== false;
+  el.setStartSidebarHidden.checked = Boolean(s.start_sidebar_hidden);
+  el.setShowStatusBar.checked = s.show_status_bar !== false;
+  el.setAlwaysOnTop.checked = Boolean(s.always_on_top);
+
+  el.setBtnSidebar.checked = s.buttons.sidebar !== false;
+  el.setBtnTheme.checked = s.buttons.theme !== false;
+  el.setBtnExport.checked = s.buttons.export !== false;
+  el.setBtnUndo.checked = s.buttons.undo !== false;
+  el.setBtnPin.checked = s.buttons.pin !== false;
+  el.setBtnPreview.checked = s.buttons.preview !== false;
+  el.setBtnCopy.checked = s.buttons.copy !== false;
+  el.setBtnDelete.checked = s.buttons.delete !== false;
+
+  el.setGlobalHotkey.value = s.global_hotkey || "rctrl+rshift";
+  state.draftKeybindings = { ...(s.keybindings || {}) };
+
+  el.keybindingsGrid.innerHTML = KEYBINDING_LABELS.map(([key, label]) => {
+    const val = state.draftKeybindings[key] || "";
+    return `
+      <div class="kb-row">
+        <span class="kb-label">${escapeHtml(label)}</span>
+        <input type="text" class="kb-input" data-kb-key="${key}" value="${escapeHtml(val)}" placeholder="Desactivado" readonly />
+        <button type="button" class="win98-btn" data-kb-clear="${key}">Quitar</button>
+      </div>
+    `;
+  }).join("");
+}
+
+function collectSettingsFromModal() {
+  return {
+    global_hotkey: el.setGlobalHotkey.value,
+    default_tab: el.setDefaultTab.value,
+    always_on_top: el.setAlwaysOnTop.checked,
+    start_sidebar_hidden: el.setStartSidebarHidden.checked,
+    show_status_bar: el.setShowStatusBar.checked,
+    tabs: {
+      shortcuts: el.setTabShortcuts.checked,
+      bridge: el.setTabBridge.checked,
+    },
+    buttons: {
+      sidebar: el.setBtnSidebar.checked,
+      theme: el.setBtnTheme.checked,
+      export: el.setBtnExport.checked,
+      undo: el.setBtnUndo.checked,
+      pin: el.setBtnPin.checked,
+      preview: el.setBtnPreview.checked,
+      copy: el.setBtnCopy.checked,
+      delete: el.setBtnDelete.checked,
+    },
+    keybindings: { ...state.draftKeybindings },
+  };
+}
+
+function openSettingsModal() {
+  populateSettingsModal(state.settings);
+  el.settingsModal.classList.remove("hidden");
+}
+
+function closeSettingsModal() {
+  el.settingsModal.classList.add("hidden");
 }
 
 async function waitForWails() {
@@ -1198,16 +1536,15 @@ async function init() {
   }
 
   try {
-    const meta = await Bridge.getMeta();
-    if (meta && meta.hotkey) {
-      el.hotkeyPill.textContent = `${meta.hotkey} · Esc ocultar · Ctrl+N nueva`;
-    }
+    const loadedSettings = await Bridge.getSettings();
+    applySettings(loadedSettings, true);
   } catch (err) {
-    reportError("Meta", err);
+    applySettings(DEFAULT_SETTINGS, true);
+    reportError("Ajustes", err);
   }
 
   await refreshData();
-  el.editor.focus();
+  if (state.tab === "notes") el.editor.focus();
 }
 
 if (document.readyState === "loading") {

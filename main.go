@@ -28,7 +28,7 @@ func main() {
 		MinWidth:         680,
 		MinHeight:        440,
 		Frameless:        true,
-		AlwaysOnTop:      true,
+		AlwaysOnTop:      false,
 		BackgroundColour: &options.RGBA{R: 192, G: 192, B: 192, A: 255},
 		AssetServer: &assetserver.Options{
 			Assets: assets,

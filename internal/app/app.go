@@ -23,6 +23,8 @@ type App struct {
 	ctx           context.Context
 	db            *db.NotesDB
 	exportDir     string
+	settingsPath  string
+	settings      UserSettings
 	bridgeSvc     *bridge.Service
 	hotkey        *platform.HotkeyListener
 	tray          *platform.TrayIcon
@@ -33,22 +35,51 @@ type App struct {
 	confirmExecFn func(name, command string) (bool, error)
 }
 
-func NewApp() (*App, error) {
-	exePath, err := os.Executable()
-	baseDir := "."
-	if err == nil {
-		baseDir = filepath.Dir(exePath)
+func resolveDataDir() string {
+	exeDir := "."
+	if exePath, err := os.Executable(); err == nil {
+		exeDir = filepath.Dir(exePath)
 	}
+	cfgDir, err := os.UserConfigDir()
+	if err != nil || cfgDir == "" {
+		return exeDir
+	}
+	dataDir := filepath.Join(cfgDir, "SecondBrain")
+	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+		return exeDir
+	}
+	// One-time migration: if dataDir has no notes.db yet but exeDir does, copy existing files over.
+	targetDB := filepath.Join(dataDir, "notes.db")
+	legacyDB := filepath.Join(exeDir, "notes.db")
+	if _, err := os.Stat(targetDB); os.IsNotExist(err) {
+		if _, err := os.Stat(legacyDB); err == nil {
+			for _, name := range []string{"notes.db", "settings.json", "bridge.json"} {
+				src := filepath.Join(exeDir, name)
+				dst := filepath.Join(dataDir, name)
+				if raw, readErr := os.ReadFile(src); readErr == nil {
+					_ = os.WriteFile(dst, raw, 0o600)
+				}
+			}
+		}
+	}
+	return dataDir
+}
+
+func NewApp() (*App, error) {
+	baseDir := resolveDataDir()
 	dbPath := filepath.Join(baseDir, "notes.db")
 	notesDB, err := db.OpenNotesDB(dbPath)
 	if err != nil {
 		return nil, err
 	}
+	settingsPath := filepath.Join(baseDir, "settings.json")
 	a := &App{
-		db:        notesDB,
-		exportDir: filepath.Join(baseDir, "exports_md"),
-		visible:   true,
-		openFn:    platform.ShellOpen,
+		db:           notesDB,
+		exportDir:    filepath.Join(baseDir, "exports_md"),
+		settingsPath: settingsPath,
+		settings:     LoadSettings(settingsPath),
+		visible:      true,
+		openFn:       platform.ShellOpen,
 		execCommandFn: func(command string) error {
 			cmd := exec.Command("powershell.exe", "-NoProfile", "-NoExit", "-Command", command)
 			cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x00000010} // CREATE_NEW_CONSOLE
@@ -98,6 +129,8 @@ func NewAppForTest(
 	return &App{
 		db:            notesDB,
 		exportDir:     exportDir,
+		settingsPath:  filepath.Join(filepath.Dir(exportDir), "settings.json"),
+		settings:      DefaultSettings(),
 		visible:       true,
 		openFn:        openFn,
 		execCommandFn: execCommandFn,
@@ -108,12 +141,15 @@ func NewAppForTest(
 func (a *App) Startup(ctx context.Context) {
 	a.mu.Lock()
 	a.ctx = ctx
+	preset := a.settings.GlobalHotkey
+	alwaysOnTop := a.settings.AlwaysOnTop
 	a.mu.Unlock()
-	a.hotkey = platform.StartRightCtrlShiftListener(func() {
+	runtime.WindowSetAlwaysOnTop(ctx, alwaysOnTop)
+	a.hotkey = platform.StartHotkeyListener(preset, func() {
 		a.ToggleWindow()
 	})
 	a.tray = platform.StartTray(
-		"Second Brain (Ctrl Der + Shift Der)",
+		fmt.Sprintf("Second Brain (%s)", platform.HotkeyPresetLabel(preset)),
 		platform.TrayCallbacks{
 			OnToggle: func() { a.ToggleWindow() },
 			OnShow:   func() { a.ShowWindow() },
@@ -265,11 +301,46 @@ func (a *App) ExportMarkdown() (db.ExportResult, error) {
 }
 
 func (a *App) GetMeta() map[string]string {
+	a.mu.Lock()
+	preset := a.settings.GlobalHotkey
+	a.mu.Unlock()
 	return map[string]string{
 		"db_path": a.db.Path(),
-		"hotkey":  "Ctrl Der + Shift Der",
+		"hotkey":  platform.HotkeyPresetLabel(preset),
 		"backend": "go-wails",
 	}
+}
+
+// --- User Settings ---
+
+func (a *App) GetSettings() UserSettings {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return NormalizeSettings(a.settings)
+}
+
+func (a *App) SaveSettings(s UserSettings) (UserSettings, error) {
+	saved, err := SaveSettingsFile(a.settingsPath, s)
+	if err != nil {
+		return UserSettings{}, err
+	}
+	a.mu.Lock()
+	a.settings = saved
+	hk := a.hotkey
+	ctx := a.ctx
+	a.mu.Unlock()
+
+	if hk != nil {
+		hk.SetPreset(saved.GlobalHotkey)
+	}
+	if ctx != nil {
+		runtime.WindowSetAlwaysOnTop(ctx, saved.AlwaysOnTop)
+	}
+	return saved, nil
+}
+
+func (a *App) ResetSettings() (UserSettings, error) {
+	return a.SaveSettings(DefaultSettings())
 }
 
 func (a *App) HideWindow() bool {

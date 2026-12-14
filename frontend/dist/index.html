@@ -32,6 +32,7 @@
       <div class="menubar-right">
         <button class="win98-btn" id="btnTheme" title="Alternar Win98 Clásico / Nocturno">Nocturno</button>
         <button class="win98-btn" id="btnExport" title="Exportar notas a exports_md/">Exportar .md</button>
+        <button class="win98-btn" id="btnSettings" title="Personalizar vistas, botones y atajos">Ajustes</button>
       </div>
     </div>
 
@@ -121,12 +122,14 @@
           <div class="bridge-config-title">Modo Casa (HTTP local Wi-Fi — Android HTTP Shortcuts)</div>
           <div class="bridge-config-row">
             <label>Endpoint POST</label>
-            <input type="text" id="cfgHttpUrl" readonly />
+            <input type="password" id="cfgHttpUrl" readonly />
+            <button class="win98-btn" id="btnToggleUrl" type="button">Ver</button>
             <button class="win98-btn" id="btnCopyUrl" type="button">Copiar</button>
           </div>
           <div class="bridge-config-row">
             <label>Header X-Bridge-Token</label>
-            <input type="text" id="cfgHttpToken" readonly />
+            <input type="password" id="cfgHttpToken" readonly />
+            <button class="win98-btn" id="btnToggleToken" type="button">Ver</button>
             <button class="win98-btn" id="btnCopyToken" type="button">Copiar</button>
             <button class="win98-btn" id="btnRegenToken" type="button" title="Generar nuevo token (invalida el anterior)">Regenerar</button>
           </div>
@@ -166,12 +169,75 @@
     </div>
 
     <!-- Classic Windows 98 Sunken Status Bar -->
-    <footer class="statusbar">
+    <footer class="statusbar" id="statusBar">
       <div class="status-cell" id="noteStats">0 palabras</div>
       <div class="status-cell" id="shortcutsStats">0 accesos</div>
       <div class="status-cell grow" id="hotkeyPill">Ctrl Der + Shift Der · Esc ocultar · Ctrl+N nueva</div>
       <div class="status-cell right" id="saveStatus">Listo</div>
     </footer>
+  </div>
+
+  <!-- Windows 98 Settings Modal -->
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="modal-card settings-modal-card" role="dialog" aria-modal="true">
+      <div class="modal-titlebar">Ajustes de Second Brain</div>
+      <div class="settings-body">
+        <div class="settings-section">
+          <div class="settings-section-title">Vistas y Pestañas</div>
+          <div class="settings-row">
+            <label for="setDefaultTab">Pestaña inicial</label>
+            <select id="setDefaultTab">
+              <option value="notes">Notas</option>
+              <option value="shortcuts">Rutas y Comandos</option>
+              <option value="bridge">Puente</option>
+            </select>
+          </div>
+          <div class="settings-checks">
+            <label><input type="checkbox" id="setTabShortcuts" /> Mostrar Rutas y Comandos</label>
+            <label><input type="checkbox" id="setTabBridge" /> Mostrar Puente</label>
+            <label><input type="checkbox" id="setStartSidebarHidden" /> Iniciar con lista oculta</label>
+            <label><input type="checkbox" id="setShowStatusBar" /> Mostrar barra de estado</label>
+            <label><input type="checkbox" id="setAlwaysOnTop" /> Mantener siempre encima</label>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-section-title">Botones visibles (desmarca los que no uses)</div>
+          <div class="settings-checks">
+            <label><input type="checkbox" id="setBtnSidebar" /> Lista</label>
+            <label><input type="checkbox" id="setBtnTheme" /> Nocturno</label>
+            <label><input type="checkbox" id="setBtnExport" /> Exportar .md</label>
+            <label><input type="checkbox" id="setBtnUndo" /> Deshacer</label>
+            <label><input type="checkbox" id="setBtnPin" /> Fijar</label>
+            <label><input type="checkbox" id="setBtnPreview" /> Vista</label>
+            <label><input type="checkbox" id="setBtnCopy" /> Copiar</label>
+            <label><input type="checkbox" id="setBtnDelete" /> Borrar</label>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-section-title">Atajos y Comandos (haz clic y presiona la combinación, o Quitar)</div>
+          <div class="settings-row">
+            <label for="setGlobalHotkey">Atajo global (Windows)</label>
+            <select id="setGlobalHotkey">
+              <option value="rctrl+rshift">Ctrl Der + Shift Der</option>
+              <option value="alt+space">Alt + Espacio</option>
+              <option value="ctrl+alt+n">Ctrl + Alt + N</option>
+              <option value="ctrl+shift+space">Ctrl + Shift + Espacio</option>
+              <option value="disabled">Desactivado (solo bandeja)</option>
+            </select>
+          </div>
+          <div class="keybindings-grid" id="keybindingsGrid"></div>
+        </div>
+      </div>
+      <div class="modal-actions settings-actions">
+        <button class="win98-btn" id="btnSettingsReset" type="button">Restaurar</button>
+        <div class="settings-actions-right">
+          <button class="win98-btn bold" id="btnSettingsSave" type="button">Guardar</button>
+          <button class="win98-btn" id="btnSettingsCancel" type="button">Cancelar</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Windows 98 Dialog Modal -->

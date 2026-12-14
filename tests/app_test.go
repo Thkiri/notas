@@ -170,4 +170,28 @@ func TestAppMethodsAndSecurityValidation(t *testing.T) {
 	if application.HideWindow() || application.ShowWindow() {
 		t.Fatalf("expected false when Wails context is nil")
 	}
+
+	// UserSettings save, reload, normalization, and reset
+	custom := app.DefaultSettings()
+	custom.GlobalHotkey = "alt+space"
+	custom.Tabs["bridge"] = false
+	custom.DefaultTab = "bridge" // should fall back to "notes" since bridge tab is hidden
+	custom.Buttons["export"] = false
+	custom.Keybindings["new_note"] = "" // disabled shortcut
+	custom.Keybindings["hide"] = "Ctrl+Q"
+
+	saved, err := application.SaveSettings(custom)
+	if err != nil {
+		t.Fatalf("SaveSettings failed: %v", err)
+	}
+	if saved.GlobalHotkey != "alt+space" || saved.DefaultTab != "notes" || saved.Buttons["export"] || saved.Keybindings["new_note"] != "" || saved.Keybindings["hide"] != "Ctrl+Q" {
+		t.Fatalf("unexpected saved settings: %+v", saved)
+	}
+	if metaAfter := application.GetMeta(); metaAfter["hotkey"] != "Alt + Espacio" {
+		t.Fatalf("expected updated hotkey label in meta, got %q", metaAfter["hotkey"])
+	}
+	reset, err := application.ResetSettings()
+	if err != nil || reset.GlobalHotkey != "rctrl+rshift" || !reset.Buttons["export"] || reset.Keybindings["new_note"] != "Ctrl+N" {
+		t.Fatalf("ResetSettings failed: %+v (err=%v)", reset, err)
+	}
 }

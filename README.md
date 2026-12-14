@@ -63,7 +63,7 @@ Herramienta flotante personal para Windows con estética **Windows 98 Clásico**
 
 ## Seguridad y privacidad
 
-- **100% local por defecto**: los datos viven en `notes.db`, `inbox/` y `bridge.json` junto al ejecutable (todos excluidos en `.gitignore`).
+- **100% local por defecto**: los datos persistentes viven en `%APPDATA%\SecondBrain` (`notes.db`, `settings.json`, `bridge.json`, `inbox/` y `exports_md/`), a salvo al actualizar o recompilar el ejecutable.
 - **Secretos cifrados con Windows DPAPI**: el token del puente Wi-Fi y el token del bot de Telegram se guardan cifrados con `CryptProtectData` atados a tu usuario de Windows (nunca en texto plano).
 - **Puente endurecido**: validación de `X-Bridge-Token` en tiempo constante (`subtle.ConstantTimeCompare`), sanitización de nombres de archivo contra *path traversal* en `inbox/`, y lista blanca estricta por `user_id` en Telegram. Al aceptar el aviso de Windows Firewall la primera vez, permite únicamente **Redes privadas**.
 - **Sin `cmd /C` para abrir rutas/URLs**: utiliza `ShellExecuteW` nativo de Windows (`shell32.dll`), evitando inyección de metacaracteres (`&`, `|`, `^`).
@@ -77,7 +77,7 @@ Herramienta flotante personal para Windows con estética **Windows 98 Clásico**
 - **Descarga directa (última versión)**: [SecondBrain.exe](https://github.com/Thkiri/notas/releases/latest/download/SecondBrain.exe)
 - **Todos los Releases y checksums**: [Releases](https://github.com/Thkiri/notas/releases)
 
-Coloca `SecondBrain.exe` en cualquier carpeta (creará `notes.db` y `bridge.json` al lado del ejecutable).
+Coloca `SecondBrain.exe` en cualquier carpeta (guardará tus datos y ajustes en `%APPDATA%\SecondBrain`).
 
 > **Aviso sobre Windows SmartScreen**: al ser un ejecutable personal sin certificado comercial de firma digital, Windows Defender puede mostrar la pantalla *"Windows protegió su PC"*. Puedes hacer clic en **Más información → Ejecutar de todas formas**, o compilar el `.exe` tú mismo desde el código fuente.
 
@@ -86,7 +86,7 @@ Coloca `SecondBrain.exe` en cualquier carpeta (creará `notes.db` y `bridge.json
 ## Compilar desde el código fuente
 
 Requisitos en Windows:
-- **Go 1.24+**
+- **Go 1.26+**
 - **Wails CLI v2** (`go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2`)
 - **Edge WebView2 Runtime** (incluido por defecto en Windows 10/11)
 

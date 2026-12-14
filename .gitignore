@@ -15,6 +15,7 @@ notes.db-shm
 exports_md/
 inbox/
 bridge.json
+settings.json
 
 # Secrets & environment files
 .env
