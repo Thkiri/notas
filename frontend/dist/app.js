@@ -5,7 +5,10 @@
 
 const Bridge = {
   _api() {
-    return window.go && window.go.main && window.go.main.App;
+    return (
+      (window.go && window.go.app && window.go.app.App) ||
+      (window.go && window.go.main && window.go.main.App)
+    );
   },
   isReady() {
     return Boolean(Bridge._api());
@@ -24,13 +27,23 @@ const Bridge = {
   hideWindow: () => Bridge._api().HideWindow(),
   quitApp: () => Bridge._api().QuitApp(),
   getMeta: () => Bridge._api().GetMeta(),
+  getBridgeState: () => Bridge._api().GetBridgeState(),
+  saveBridgeConfig: (httpEnabled, port, autoCopy, telegramToken, telegramUserID) =>
+    Bridge._api().SaveBridgeConfig(httpEnabled, port, autoCopy, telegramToken, telegramUserID),
+  regenerateBridgeToken: () => Bridge._api().RegenerateBridgeToken(),
+  sendToPhone: (text) => Bridge._api().SendToPhone(text),
+  promoteBridgeItemToNote: (id) => Bridge._api().PromoteBridgeItemToNote(id),
+  openBridgeItemFile: (id) => Bridge._api().OpenBridgeItemFile(id),
+  openBridgeInbox: () => Bridge._api().OpenBridgeInbox(),
+  deleteBridgeItem: (id) => Bridge._api().DeleteBridgeItem(id),
 };
 
 const state = {
-  tab: "notes", // "notes" | "shortcuts"
+  tab: "notes", // "notes" | "shortcuts" | "bridge"
   notes: [],
   tags: [],
   shortcuts: [],
+  bridgeState: null,
   activeNoteId: null,
   searchQuery: "",
   shortcutQuery: "",
@@ -51,8 +64,10 @@ const state = {
 const el = {
   tabNotes: document.getElementById("tabNotes"),
   tabShortcuts: document.getElementById("tabShortcuts"),
+  tabBridge: document.getElementById("tabBridge"),
   notesView: document.getElementById("notesView"),
   shortcutsView: document.getElementById("shortcutsView"),
+  bridgeView: document.getElementById("bridgeView"),
   searchInput: document.getElementById("searchInput"),
   tagsBar: document.getElementById("tagsBar"),
   notesList: document.getElementById("notesList"),
@@ -81,6 +96,26 @@ const el = {
   scCategory: document.getElementById("scCategory"),
   shortcutsList: document.getElementById("shortcutsList"),
   shortcutsStats: document.getElementById("shortcutsStats"),
+  bridgeWifiStatus: document.getElementById("bridgeWifiStatus"),
+  bridgeTgStatus: document.getElementById("bridgeTgStatus"),
+  btnBridgeInbox: document.getElementById("btnBridgeInbox"),
+  btnBridgeConfig: document.getElementById("btnBridgeConfig"),
+  bridgeConfigPanel: document.getElementById("bridgeConfigPanel"),
+  cfgHttpUrl: document.getElementById("cfgHttpUrl"),
+  cfgHttpToken: document.getElementById("cfgHttpToken"),
+  cfgHttpEnabled: document.getElementById("cfgHttpEnabled"),
+  cfgHttpPort: document.getElementById("cfgHttpPort"),
+  cfgAutoCopy: document.getElementById("cfgAutoCopy"),
+  cfgTgToken: document.getElementById("cfgTgToken"),
+  cfgTgUserId: document.getElementById("cfgTgUserId"),
+  btnCopyUrl: document.getElementById("btnCopyUrl"),
+  btnCopyToken: document.getElementById("btnCopyToken"),
+  btnRegenToken: document.getElementById("btnRegenToken"),
+  btnSaveBridgeCfg: document.getElementById("btnSaveBridgeCfg"),
+  btnClearTg: document.getElementById("btnClearTg"),
+  bridgeList: document.getElementById("bridgeList"),
+  bridgeSendForm: document.getElementById("bridgeSendForm"),
+  bridgeSendInput: document.getElementById("bridgeSendInput"),
   confirmModal: document.getElementById("confirmModal"),
   confirmTitle: document.getElementById("confirmTitle"),
   confirmMessage: document.getElementById("confirmMessage"),
@@ -220,16 +255,23 @@ function renderSimpleMarkdown(md) {
 function switchTab(tab) {
   state.tab = tab;
   const isNotes = tab === "notes";
+  const isShortcuts = tab === "shortcuts";
+  const isBridge = tab === "bridge";
+
   el.tabNotes.classList.toggle("active", isNotes);
-  el.tabShortcuts.classList.toggle("active", !isNotes);
+  el.tabShortcuts.classList.toggle("active", isShortcuts);
+  el.tabBridge.classList.toggle("active", isBridge);
   el.notesView.classList.toggle("hidden", !isNotes);
-  el.shortcutsView.classList.toggle("hidden", isNotes);
+  el.shortcutsView.classList.toggle("hidden", !isShortcuts);
+  el.bridgeView.classList.toggle("hidden", !isBridge);
 
   if (isNotes) {
     if (!state.previewMode) el.editor.focus();
-  } else {
+  } else if (isShortcuts) {
     el.shortcutSearch.focus();
     refreshShortcuts();
+  } else if (isBridge) {
+    refreshBridge();
   }
 }
 
@@ -461,6 +503,95 @@ async function refreshShortcuts() {
   }
 }
 
+async function refreshBridge() {
+  if (!Bridge.isReady()) return;
+  try {
+    state.bridgeState = await Bridge.getBridgeState();
+    renderBridge();
+  } catch (err) {
+    reportError("Error cargando Puente", err);
+  }
+}
+
+function renderBridge() {
+  const bs = state.bridgeState;
+  if (!bs) return;
+  const st = bs.status || {};
+  const cfg = bs.config || {};
+  const items = bs.items || [];
+
+  // Wi-Fi status pill
+  if (st.http_running) {
+    el.bridgeWifiStatus.textContent = `Wi-Fi: ${st.http_url}`;
+    el.bridgeWifiStatus.className = "bridge-pill ok";
+  } else if (st.http_error) {
+    el.bridgeWifiStatus.textContent = `Wi-Fi: ${st.http_error}`;
+    el.bridgeWifiStatus.className = "bridge-pill err";
+  } else {
+    el.bridgeWifiStatus.textContent = "Wi-Fi: apagado";
+    el.bridgeWifiStatus.className = "bridge-pill";
+  }
+
+  // Telegram status pill
+  if (st.telegram_configured && st.telegram_running && !st.telegram_error) {
+    el.bridgeTgStatus.textContent = "Telegram: activo";
+    el.bridgeTgStatus.className = "bridge-pill ok";
+  } else if (st.telegram_error) {
+    el.bridgeTgStatus.textContent = `Telegram: ${st.telegram_error}`;
+    el.bridgeTgStatus.className = "bridge-pill err";
+  } else {
+    el.bridgeTgStatus.textContent = "Telegram: sin configurar";
+    el.bridgeTgStatus.className = "bridge-pill";
+  }
+
+  // Config inputs (avoid overwriting user typing in Telegram token input)
+  el.cfgHttpUrl.value = st.http_url || "";
+  el.cfgHttpToken.value = cfg.http_token || "";
+  el.cfgHttpEnabled.checked = Boolean(cfg.http_enabled);
+  el.cfgHttpPort.value = cfg.port || 8765;
+  el.cfgAutoCopy.checked = Boolean(cfg.auto_copy);
+  if (document.activeElement !== el.cfgTgUserId) {
+    el.cfgTgUserId.value = cfg.telegram_user_id ? String(cfg.telegram_user_id) : "";
+  }
+  el.cfgTgToken.placeholder = cfg.telegram_configured
+    ? "Configurado (deja vacío para mantener el actual)"
+    : "Pega el token de @BotFather";
+
+  if (!items.length) {
+    el.bridgeList.innerHTML = `<div class="empty-state">Aún no ha llegado nada del celular. Abre <b>Config</b> arriba para conectar Android (HTTP Shortcuts) o tu Bot de Telegram.</div>`;
+    return;
+  }
+
+  const srcLabel = { wifi: "Wi-Fi", telegram: "Telegram", pc: "PC → Cel" };
+  el.bridgeList.innerHTML = items
+    .map((item) => {
+      const badge = srcLabel[item.source] || item.source;
+      const isFile = item.kind === "file";
+      const actions = isFile
+        ? `<button class="win98-btn bold" data-baction="open" data-id="${item.id}">Abrir</button>
+           <button class="win98-btn" data-baction="inbox">Carpeta</button>
+           <button class="win98-btn" data-baction="promote" data-id="${item.id}">+ Nota</button>
+           <button class="win98-btn" data-baction="delete" data-id="${item.id}" title="Eliminar">×</button>`
+        : `<button class="win98-btn bold" data-baction="copy" data-id="${item.id}">Copiar</button>
+           <button class="win98-btn" data-baction="promote" data-id="${item.id}">+ Nota</button>
+           <button class="win98-btn" data-baction="delete" data-id="${item.id}" title="Eliminar">×</button>`;
+      return `
+        <div class="bridge-item" data-id="${item.id}">
+          <div class="bridge-item-main">
+            <div class="bridge-item-meta">
+              <span class="bridge-source-badge">${escapeHtml(badge)}</span>
+              <span>${isFile ? "Archivo" : "Texto"}</span>
+              <span>· ${formatRelativeTime(item.created_at)}</span>
+            </div>
+            <div class="bridge-item-body">${escapeHtml(item.content)}</div>
+          </div>
+          <div class="bridge-item-actions">${actions}</div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
 async function createAndFocusNote() {
   if (!Bridge.isReady()) {
     showToast("Puente Go/Wails no disponible");
@@ -612,6 +743,7 @@ function bindEvents() {
 
   el.tabNotes.addEventListener("click", () => switchTab("notes"));
   el.tabShortcuts.addEventListener("click", () => switchTab("shortcuts"));
+  el.tabBridge.addEventListener("click", () => switchTab("bridge"));
 
   el.btnToggleSidebar.addEventListener("click", () => {
     el.notesView.classList.toggle("sidebar-collapsed");
@@ -820,6 +952,153 @@ function bindEvents() {
     }
   });
 
+  // --- Bridge tab events ---
+  el.btnBridgeConfig.addEventListener("click", () => {
+    const hidden = el.bridgeConfigPanel.classList.toggle("hidden");
+    el.btnBridgeConfig.classList.toggle("active", !hidden);
+  });
+
+  el.btnBridgeInbox.addEventListener("click", async () => {
+    if (!Bridge.isReady()) return;
+    try {
+      const msg = await Bridge.openBridgeInbox();
+      showToast(msg || "Carpeta inbox abierta");
+    } catch (err) {
+      reportError("Error abriendo inbox", err);
+    }
+  });
+
+  el.btnCopyUrl.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(el.cfgHttpUrl.value);
+      showToast("URL copiada");
+    } catch (_) {
+      showToast("No se pudo copiar");
+    }
+  });
+
+  el.btnCopyToken.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(el.cfgHttpToken.value);
+      showToast("Token copiado");
+    } catch (_) {
+      showToast("No se pudo copiar");
+    }
+  });
+
+  el.btnRegenToken.addEventListener("click", async () => {
+    if (!Bridge.isReady()) return;
+    const ok = await showConfirm(
+      "Regenerar token",
+      "Esto invalidará el token anterior en tu celular. ¿Continuar?"
+    );
+    if (!ok) return;
+    try {
+      const tok = await Bridge.regenerateBridgeToken();
+      el.cfgHttpToken.value = tok;
+      showToast("Nuevo token generado");
+    } catch (err) {
+      reportError("Error regenerando token", err);
+    }
+  });
+
+  el.btnSaveBridgeCfg.addEventListener("click", async () => {
+    if (!Bridge.isReady()) return;
+    const port = parseInt(el.cfgHttpPort.value, 10) || 8765;
+    const userIdRaw = el.cfgTgUserId.value.trim();
+    const userId = userIdRaw ? parseInt(userIdRaw, 10) : 0;
+    if (userIdRaw && Number.isNaN(userId)) {
+      showToast("User ID de Telegram debe ser numérico");
+      return;
+    }
+    try {
+      state.bridgeState = await Bridge.saveBridgeConfig(
+        el.cfgHttpEnabled.checked,
+        port,
+        el.cfgAutoCopy.checked,
+        el.cfgTgToken.value.trim(),
+        userId
+      );
+      el.cfgTgToken.value = "";
+      renderBridge();
+      showToast("Configuración guardada (cifrada con DPAPI)");
+    } catch (err) {
+      reportError("Error guardando config", err);
+    }
+  });
+
+  el.btnClearTg.addEventListener("click", async () => {
+    if (!Bridge.isReady()) return;
+    const ok = await showConfirm(
+      "Quitar Telegram",
+      "¿Desconectar y borrar el token de Telegram de este equipo?"
+    );
+    if (!ok) return;
+    try {
+      const port = parseInt(el.cfgHttpPort.value, 10) || 8765;
+      state.bridgeState = await Bridge.saveBridgeConfig(
+        el.cfgHttpEnabled.checked,
+        port,
+        el.cfgAutoCopy.checked,
+        "CLEAR",
+        0
+      );
+      el.cfgTgToken.value = "";
+      el.cfgTgUserId.value = "";
+      renderBridge();
+      showToast("Telegram desconectado");
+    } catch (err) {
+      reportError("Error quitando Telegram", err);
+    }
+  });
+
+  el.bridgeSendForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!Bridge.isReady()) return;
+    const text = el.bridgeSendInput.value.trim();
+    if (!text) return;
+    try {
+      await Bridge.sendToPhone(text);
+      el.bridgeSendInput.value = "";
+      await refreshBridge();
+      showToast("Enviado a tu Telegram");
+    } catch (err) {
+      reportError("No se pudo enviar", err);
+    }
+  });
+
+  el.bridgeList.addEventListener("click", async (e) => {
+    const btn = e.target.closest("button[data-baction]");
+    if (!btn || !Bridge.isReady()) return;
+    const action = btn.dataset.baction;
+    const id = Number(btn.dataset.id);
+    const item = (state.bridgeState?.items || []).find((x) => x.id === id);
+
+    try {
+      if (action === "copy" && item) {
+        await navigator.clipboard.writeText(item.content);
+        showToast("Copiado al portapapeles");
+      } else if (action === "open") {
+        const msg = await Bridge.openBridgeItemFile(id);
+        showToast(msg || "Abierto");
+      } else if (action === "inbox") {
+        const msg = await Bridge.openBridgeInbox();
+        showToast(msg || "Carpeta inbox abierta");
+      } else if (action === "promote") {
+        const note = await Bridge.promoteBridgeItemToNote(id);
+        if (note) {
+          await refreshData(note.id);
+          showToast("Guardado en Notas");
+        }
+      } else if (action === "delete") {
+        await Bridge.deleteBridgeItem(id);
+        await refreshBridge();
+      }
+    } catch (err) {
+      reportError("Error en Puente", err);
+    }
+  });
+
   // Global keyboard shortcuts inside window
   window.addEventListener("keydown", async (e) => {
     if (!el.confirmModal.classList.contains("hidden")) {
@@ -846,6 +1125,11 @@ function bindEvents() {
     if (e.ctrlKey && e.key === "2") {
       e.preventDefault();
       switchTab("shortcuts");
+      return;
+    }
+    if (e.ctrlKey && e.key === "3") {
+      e.preventDefault();
+      switchTab("bridge");
       return;
     }
     if (e.ctrlKey && e.key.toLowerCase() === "n") {
@@ -903,7 +1187,13 @@ async function init() {
         el.editor.focus();
       } else if (state.tab === "shortcuts") {
         el.shortcutSearch.focus();
+      } else if (state.tab === "bridge") {
+        el.bridgeSendInput.focus();
       }
+    });
+    window.runtime.EventsOn("bridge-updated", () => {
+      refreshBridge();
+      refreshData();
     });
   }
 

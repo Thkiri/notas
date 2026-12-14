@@ -1,9 +1,10 @@
-package main
+package db
 
 import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -55,6 +56,16 @@ type ExportResult struct {
 	Path  string `json:"path"`
 }
 
+type BridgeItem struct {
+	ID        int64  `json:"id"`
+	Source    string `json:"source"` // "wifi", "telegram", "pc"
+	Kind      string `json:"kind"`   // "text", "file"
+	Content   string `json:"content"`
+	FilePath  string `json:"file_path"`
+	FileName  string `json:"file_name"`
+	CreatedAt string `json:"created_at"`
+}
+
 type NotesDB struct {
 	db   *sql.DB
 	path string
@@ -64,7 +75,7 @@ func utcNowISO() string {
 	return time.Now().UTC().Format(time.RFC3339)
 }
 
-func extractTags(text string) []string {
+func ExtractTags(text string) []string {
 	matches := tagRegex.FindAllStringSubmatch(text, -1)
 	seen := make(map[string]struct{}, len(matches))
 	tags := make([]string, 0, len(matches))
@@ -81,7 +92,7 @@ func extractTags(text string) []string {
 	return tags
 }
 
-func deriveTitle(content string) string {
+func DeriveTitle(content string) string {
 	for _, line := range strings.Split(content, "\n") {
 		cleaned := strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(line), "#"))
 		if cleaned != "" {
@@ -93,6 +104,42 @@ func deriveTitle(content string) string {
 		}
 	}
 	return "Sin título"
+}
+
+func NormalizeShortcutKind(kind string) string {
+	switch strings.ToLower(strings.TrimSpace(kind)) {
+	case "path", "command", "url":
+		return strings.ToLower(strings.TrimSpace(kind))
+	default:
+		return ""
+	}
+}
+
+func ValidateShortcutTarget(kind, target string) (string, string, error) {
+	k := NormalizeShortcutKind(kind)
+	if k == "" {
+		return "", "", fmt.Errorf("tipo de acceso no permitido: %q", kind)
+	}
+	t := strings.TrimSpace(target)
+	if t == "" {
+		return "", "", fmt.Errorf("objetivo vacío")
+	}
+	switch k {
+	case "url":
+		parsed, err := url.Parse(t)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+			return "", "", fmt.Errorf("URL inválida: debe usar http:// o https:// con un host válido")
+		}
+	case "path":
+		if strings.ContainsAny(t, "\r\n") {
+			return "", "", fmt.Errorf("la ruta no puede contener saltos de línea")
+		}
+	case "command":
+		if strings.ContainsAny(t, "\x00") {
+			return "", "", fmt.Errorf("comando inválido")
+		}
+	}
+	return k, t, nil
 }
 
 func OpenNotesDB(dbPath string) (*NotesDB, error) {
@@ -115,6 +162,10 @@ func OpenNotesDB(dbPath string) (*NotesDB, error) {
 		return nil, err
 	}
 	return n, nil
+}
+
+func (n *NotesDB) Path() string {
+	return n.path
 }
 
 func (n *NotesDB) Close() error {
@@ -144,6 +195,16 @@ CREATE TABLE IF NOT EXISTS shortcuts (
 	kind TEXT NOT NULL DEFAULT 'path',
 	target TEXT NOT NULL,
 	category TEXT NOT NULL DEFAULT 'general',
+	created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS bridge_items (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	source TEXT NOT NULL DEFAULT 'wifi',
+	kind TEXT NOT NULL DEFAULT 'text',
+	content TEXT NOT NULL DEFAULT '',
+	file_path TEXT NOT NULL DEFAULT '',
+	file_name TEXT NOT NULL DEFAULT '',
 	created_at TEXT NOT NULL
 );
 
@@ -345,8 +406,8 @@ func (n *NotesDB) GetNote(id int64) (*Note, error) {
 
 func (n *NotesDB) CreateNote(content string, pinned bool) (*Note, error) {
 	now := utcNowISO()
-	title := deriveTitle(content)
-	tagsBytes, _ := json.Marshal(extractTags(content))
+	title := DeriveTitle(content)
+	tagsBytes, _ := json.Marshal(ExtractTags(content))
 	pinnedInt := 0
 	if pinned {
 		pinnedInt = 1
@@ -368,8 +429,8 @@ func (n *NotesDB) CreateNote(content string, pinned bool) (*Note, error) {
 
 func (n *NotesDB) UpdateNote(id int64, content string) (*Note, error) {
 	now := utcNowISO()
-	title := deriveTitle(content)
-	tagsBytes, _ := json.Marshal(extractTags(content))
+	title := DeriveTitle(content)
+	tagsBytes, _ := json.Marshal(ExtractTags(content))
 
 	_, err := n.db.Exec(`
 		UPDATE notes
@@ -405,15 +466,6 @@ func (n *NotesDB) DeleteNote(id int64) (bool, error) {
 
 // --- Shortcuts (Rutas, Comandos, URLs) ---
 
-func normalizeShortcutKind(kind string) string {
-	switch strings.ToLower(strings.TrimSpace(kind)) {
-	case "path", "command", "url":
-		return strings.ToLower(strings.TrimSpace(kind))
-	default:
-		return ""
-	}
-}
-
 func (n *NotesDB) GetShortcut(id int64) (*Shortcut, error) {
 	row := n.db.QueryRow(`
 		SELECT id, name, kind, target, category, created_at
@@ -447,7 +499,7 @@ func (n *NotesDB) ListShortcuts(query string) ([]Shortcut, error) {
 		if err := rows.Scan(&s.ID, &s.Name, &s.Kind, &s.Target, &s.Category, &s.CreatedAt); err != nil {
 			return nil, err
 		}
-		if k := normalizeShortcutKind(s.Kind); k != "" {
+		if k := NormalizeShortcutKind(s.Kind); k != "" {
 			s.Kind = k
 		} else {
 			s.Kind = "unknown"
@@ -469,11 +521,11 @@ func (n *NotesDB) CreateShortcut(name, kind, target, category string) (*Shortcut
 	if name == "" || target == "" {
 		return nil, fmt.Errorf("nombre y ruta/comando son obligatorios")
 	}
-	k := normalizeShortcutKind(kind)
+	k := NormalizeShortcutKind(kind)
 	if k == "" {
 		return nil, fmt.Errorf("tipo de acceso inválido: %q (usa path, command o url)", kind)
 	}
-	if _, _, err := validateShortcutTarget(k, target); err != nil {
+	if _, _, err := ValidateShortcutTarget(k, target); err != nil {
 		return nil, err
 	}
 	category = strings.ToLower(strings.TrimSpace(category))
@@ -504,6 +556,90 @@ func (n *NotesDB) CreateShortcut(name, kind, target, category string) (*Shortcut
 
 func (n *NotesDB) DeleteShortcut(id int64) (bool, error) {
 	res, err := n.db.Exec("DELETE FROM shortcuts WHERE id = ?", id)
+	if err != nil {
+		return false, err
+	}
+	affected, err := res.RowsAffected()
+	return affected > 0, err
+}
+
+// --- Bridge Items (Puente PC <-> Celular) ---
+
+func (n *NotesDB) AddBridgeItem(source, kind, content, filePath, fileName string) (*BridgeItem, error) {
+	source = strings.ToLower(strings.TrimSpace(source))
+	if source != "wifi" && source != "telegram" && source != "pc" {
+		source = "wifi"
+	}
+	kind = strings.ToLower(strings.TrimSpace(kind))
+	if kind != "text" && kind != "file" {
+		kind = "text"
+	}
+	now := utcNowISO()
+	res, err := n.db.Exec(`
+		INSERT INTO bridge_items (source, kind, content, file_path, file_name, created_at)
+		VALUES (?, ?, ?, ?, ?, ?)
+	`, source, kind, content, filePath, fileName, now)
+	if err != nil {
+		return nil, err
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return nil, err
+	}
+	return &BridgeItem{
+		ID:        id,
+		Source:    source,
+		Kind:      kind,
+		Content:   content,
+		FilePath:  filePath,
+		FileName:  fileName,
+		CreatedAt: now,
+	}, nil
+}
+
+func (n *NotesDB) ListBridgeItems(limit int) ([]BridgeItem, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 100
+	}
+	rows, err := n.db.Query(`
+		SELECT id, source, kind, content, file_path, file_name, created_at
+		FROM bridge_items
+		ORDER BY id DESC
+		LIMIT ?
+	`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	items := make([]BridgeItem, 0)
+	for rows.Next() {
+		var item BridgeItem
+		if err := rows.Scan(&item.ID, &item.Source, &item.Kind, &item.Content, &item.FilePath, &item.FileName, &item.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
+func (n *NotesDB) GetBridgeItem(id int64) (*BridgeItem, error) {
+	row := n.db.QueryRow(`
+		SELECT id, source, kind, content, file_path, file_name, created_at
+		FROM bridge_items WHERE id = ?
+	`, id)
+	var item BridgeItem
+	if err := row.Scan(&item.ID, &item.Source, &item.Kind, &item.Content, &item.FilePath, &item.FileName, &item.CreatedAt); err != nil {
+		if err == sql.ErrNoRows {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &item, nil
+}
+
+func (n *NotesDB) DeleteBridgeItem(id int64) (bool, error) {
+	res, err := n.db.Exec("DELETE FROM bridge_items WHERE id = ?", id)
 	if err != nil {
 		return false, err
 	}

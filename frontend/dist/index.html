@@ -27,6 +27,7 @@
         <button class="win98-btn" id="btnToggleSidebar" title="Mostrar / ocultar lista (Ctrl+\)">Lista</button>
         <button class="win98-btn active" id="tabNotes" data-tab="notes" title="Notas (Ctrl+1)">Notas</button>
         <button class="win98-btn" id="tabShortcuts" data-tab="shortcuts" title="Rutas y comandos (Ctrl+2)">Rutas y Comandos</button>
+        <button class="win98-btn" id="tabBridge" data-tab="bridge" title="Puente PC ↔ Celular (Ctrl+3)">Puente</button>
       </div>
       <div class="menubar-right">
         <button class="win98-btn" id="btnTheme" title="Alternar Win98 Clásico / Nocturno">Nocturno</button>
@@ -100,6 +101,68 @@
       </form>
 
       <div class="shortcuts-list" id="shortcutsList"></div>
+    </div>
+
+    <!-- VIEW 3: PUENTE PC <-> CELULAR -->
+    <div class="bridge-view hidden" id="bridgeView">
+      <div class="bridge-topbar">
+        <div class="bridge-status-group">
+          <span class="bridge-pill" id="bridgeWifiStatus">Wi-Fi: ...</span>
+          <span class="bridge-pill" id="bridgeTgStatus">Telegram: sin configurar</span>
+        </div>
+        <div class="bridge-top-actions">
+          <button class="win98-btn" id="btnBridgeInbox" title="Abrir carpeta inbox/">Carpeta Inbox</button>
+          <button class="win98-btn" id="btnBridgeConfig" title="Mostrar u ocultar configuración">Config</button>
+        </div>
+      </div>
+
+      <div class="bridge-config hidden" id="bridgeConfigPanel">
+        <div class="bridge-config-section">
+          <div class="bridge-config-title">Modo Casa (HTTP local Wi-Fi — Android HTTP Shortcuts)</div>
+          <div class="bridge-config-row">
+            <label>Endpoint POST</label>
+            <input type="text" id="cfgHttpUrl" readonly />
+            <button class="win98-btn" id="btnCopyUrl" type="button">Copiar</button>
+          </div>
+          <div class="bridge-config-row">
+            <label>Header X-Bridge-Token</label>
+            <input type="text" id="cfgHttpToken" readonly />
+            <button class="win98-btn" id="btnCopyToken" type="button">Copiar</button>
+            <button class="win98-btn" id="btnRegenToken" type="button" title="Generar nuevo token (invalida el anterior)">Regenerar</button>
+          </div>
+          <div class="bridge-config-inline">
+            <label><input type="checkbox" id="cfgHttpEnabled" checked /> Activo en Wi-Fi</label>
+            <label>Puerto <input type="number" id="cfgHttpPort" min="1024" max="65535" value="8765" class="port-input" /></label>
+            <label><input type="checkbox" id="cfgAutoCopy" checked /> Copiar texto al portapapeles automático</label>
+          </div>
+        </div>
+
+        <div class="bridge-config-section">
+          <div class="bridge-config-title">Modo Fuera de Casa (Bot privado de Telegram — cifrado con Windows DPAPI)</div>
+          <div class="bridge-config-row">
+            <label>Bot Token</label>
+            <input type="password" id="cfgTgToken" placeholder="Pega el token de @BotFather (vacío = mantener actual)" autocomplete="off" />
+          </div>
+          <div class="bridge-config-row">
+            <label>Tu User ID</label>
+            <input type="text" id="cfgTgUserId" placeholder="Ej: 123456789 (obtenlo con @userinfobot)" autocomplete="off" />
+            <button class="win98-btn bold" id="btnSaveBridgeCfg" type="button">Guardar</button>
+            <button class="win98-btn" id="btnClearTg" type="button" title="Borrar configuración de Telegram">Quitar TG</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bridge-list" id="bridgeList"></div>
+
+      <form class="bridge-send-form" id="bridgeSendForm">
+        <input
+          type="text"
+          id="bridgeSendInput"
+          placeholder="Escribir mensaje para enviar a tu celular (vía Telegram)..."
+          autocomplete="off"
+        />
+        <button type="submit" class="win98-btn bold">Enviar al celular</button>
+      </form>
     </div>
 
     <!-- Classic Windows 98 Sunken Status Bar -->

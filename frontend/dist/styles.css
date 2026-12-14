@@ -577,6 +577,196 @@ body.theme-night .markdown-preview .tag-inline {
   flex-shrink: 0;
 }
 
+/* Bridge View (Puente PC <-> Celular) */
+.bridge-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 2px 0;
+}
+
+.bridge-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.bridge-status-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.bridge-pill {
+  font-size: 11px;
+  padding: 2px 6px;
+  background: var(--face);
+  border-top: 1px solid var(--shadow);
+  border-left: 1px solid var(--shadow);
+  border-right: 1px solid var(--light);
+  border-bottom: 1px solid var(--light);
+  color: var(--text);
+}
+
+.bridge-pill.ok {
+  color: var(--success);
+  font-weight: 700;
+}
+
+.bridge-pill.err {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.bridge-top-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.bridge-config {
+  background: var(--face);
+  border-top: 1px solid var(--light);
+  border-left: 1px solid var(--light);
+  border-right: 1px solid var(--shadow-dark);
+  border-bottom: 1px solid var(--shadow-dark);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bridge-config-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bridge-config-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text);
+  border-bottom: 1px solid var(--shadow);
+  padding-bottom: 2px;
+}
+
+.bridge-config-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bridge-config-row label {
+  font-size: 11px;
+  min-width: 135px;
+  color: var(--text);
+}
+
+.bridge-config-row input[type="text"],
+.bridge-config-row input[type="password"] {
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.bridge-config-inline {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 11px;
+}
+
+.bridge-config-inline label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.port-input {
+  width: 72px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.bridge-list {
+  flex: 1;
+  overflow-y: auto;
+  background: var(--field-bg);
+  color: var(--field-text);
+  border-top: 1px solid var(--shadow);
+  border-left: 1px solid var(--shadow);
+  border-right: 1px solid var(--light);
+  border-bottom: 1px solid var(--light);
+  box-shadow: inset 1px 1px 0 var(--shadow-dark), inset -1px -1px 0 var(--light-soft);
+  padding: 4px;
+}
+
+.bridge-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px;
+  border-bottom: 1px dotted var(--shadow);
+}
+
+.bridge-item:hover {
+  background: var(--face);
+}
+
+.bridge-item-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.bridge-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.bridge-source-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0 4px;
+  border: 1px solid var(--shadow);
+  background: var(--face);
+  color: var(--text);
+}
+
+.bridge-item-body {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--field-text);
+}
+
+.bridge-item-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.bridge-send-form {
+  display: flex;
+  gap: 5px;
+}
+
+.bridge-send-form input {
+  flex: 1;
+}
+
 /* Classic Windows 98 Status Bar */
 .statusbar {
   display: flex;

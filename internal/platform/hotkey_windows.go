@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package platform
 
 import (
 	"os"
@@ -32,7 +32,7 @@ func isKeyDown(vk uintptr) bool {
 	return (ret & 0x8000) != 0
 }
 
-func focusWindowByTitle(title string) {
+func FocusWindowByTitle(title string) {
 	ptr, err := syscall.UTF16PtrFromString(title)
 	if err != nil {
 		return

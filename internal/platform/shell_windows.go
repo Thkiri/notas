@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package platform
 
 import (
 	"fmt"
@@ -13,9 +13,9 @@ var (
 	procShellExecute = shell32.NewProc("ShellExecuteW")
 )
 
-// shellOpen opens a local path or URL using Windows ShellExecuteW directly,
+// ShellOpen opens a local path or URL using Windows ShellExecuteW directly,
 // avoiding cmd.exe and preventing shell metacharacter / command injection (&, |, ^).
-func shellOpen(target string) error {
+func ShellOpen(target string) error {
 	verbPtr, err := syscall.UTF16PtrFromString("open")
 	if err != nil {
 		return err
