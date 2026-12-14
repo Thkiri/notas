@@ -63,6 +63,8 @@ const el = {
   saveStatus: document.getElementById("saveStatus"),
   hotkeyPill: document.getElementById("hotkeyPill"),
   btnNew: document.getElementById("btnNew"),
+  btnToggleSidebar: document.getElementById("btnToggleSidebar"),
+  btnTheme: document.getElementById("btnTheme"),
   btnUndo: document.getElementById("btnUndo"),
   btnPin: document.getElementById("btnPin"),
   btnPreview: document.getElementById("btnPreview"),
@@ -351,7 +353,7 @@ function renderEditor() {
     el.preview.innerHTML = "";
     el.activeTags.innerHTML = "";
     el.btnPin.classList.remove("active");
-    el.btnPin.textContent = "☆ Fijar";
+    el.btnPin.textContent = "Fijar";
     updateStats("");
     return;
   }
@@ -371,7 +373,7 @@ function renderEditor() {
     .map((t) => `<span class="editor-tag-pill">#${escapeHtml(t)}</span>`)
     .join("");
   el.btnPin.classList.toggle("active", Boolean(note.pinned));
-  el.btnPin.textContent = note.pinned ? "★ Fijada" : "☆ Fijar";
+  el.btnPin.textContent = note.pinned ? "Fijada" : "Fijar";
   updateStats(displayContent);
 
   if (state.previewMode) {
@@ -402,9 +404,9 @@ function renderShortcuts() {
           <div class="shortcut-target" title="${escapeHtml(s.target)}">${escapeHtml(s.target)}</div>
         </div>
         <div class="shortcut-actions">
-          <button class="tool-btn primary" data-action="run" data-id="${s.id}">Abrir</button>
-          <button class="tool-btn" data-action="copy" data-target="${escapeHtml(s.target)}">Copiar</button>
-          <button class="tool-btn danger" data-action="delete" data-id="${s.id}">Borrar</button>
+          <button class="win98-btn bold" data-action="run" data-id="${s.id}">Abrir</button>
+          <button class="win98-btn" data-action="copy" data-target="${escapeHtml(s.target)}">Copiar</button>
+          <button class="win98-btn" data-action="delete" data-id="${s.id}">Borrar</button>
         </div>
       </div>
     `;
@@ -610,6 +612,26 @@ function bindEvents() {
 
   el.tabNotes.addEventListener("click", () => switchTab("notes"));
   el.tabShortcuts.addEventListener("click", () => switchTab("shortcuts"));
+
+  el.btnToggleSidebar.addEventListener("click", () => {
+    el.notesView.classList.toggle("sidebar-collapsed");
+  });
+
+  const applyTheme = (theme) => {
+    const isNight = theme === "night";
+    document.body.classList.toggle("theme-night", isNight);
+    el.btnTheme.textContent = isNight ? "Clásico 98" : "Nocturno";
+    try {
+      localStorage.setItem("secondbrain-theme-98", theme);
+    } catch (_) {}
+  };
+  try {
+    applyTheme(localStorage.getItem("secondbrain-theme-98") === "night" ? "night" : "classic");
+  } catch (_) {}
+  el.btnTheme.addEventListener("click", () => {
+    const next = document.body.classList.contains("theme-night") ? "classic" : "night";
+    applyTheme(next);
+  });
 
   el.editor.addEventListener("input", () => {
     if (state.activeNoteId !== null && state.lastSnapshot !== el.editor.value) {
@@ -842,6 +864,11 @@ function bindEvents() {
       }
       return;
     }
+    if (e.ctrlKey && e.key === "\\") {
+      e.preventDefault();
+      el.notesView.classList.toggle("sidebar-collapsed");
+      return;
+    }
     if (e.ctrlKey && e.key.toLowerCase() === "m" && state.tab === "notes") {
       e.preventDefault();
       setPreviewMode(!state.previewMode);
@@ -883,7 +910,7 @@ async function init() {
   try {
     const meta = await Bridge.getMeta();
     if (meta && meta.hotkey) {
-      el.hotkeyPill.textContent = meta.hotkey;
+      el.hotkeyPill.textContent = `${meta.hotkey} · Esc ocultar · Ctrl+N nueva`;
     }
   } catch (err) {
     reportError("Meta", err);

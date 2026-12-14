@@ -9,44 +9,43 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Top bar (draggable in Wails) -->
+    <!-- Classic Windows 98 Title Bar (draggable in Wails) -->
     <header class="topbar">
-      <div class="brand">
-        <span class="brand-dot"></span>
-        <span class="brand-name">Second Brain</span>
-        <div class="mode-tabs">
-          <button class="mode-tab active" id="tabNotes" data-tab="notes" title="Notas rápidas (Ctrl+1)">Notas</button>
-          <button class="mode-tab" id="tabShortcuts" data-tab="shortcuts" title="Rutas y comandos (Ctrl+2)">Rutas y Comandos</button>
-        </div>
-        <span class="hotkey-pill" id="hotkeyPill" title="Atajo global para mostrar u ocultar">Ctrl Der + Shift Der</span>
+      <div class="title-left">
+        <span class="win98-icon" aria-hidden="true">▤</span>
+        <span class="win98-title">Second Brain — Notas</span>
       </div>
-
-      <div class="topbar-actions">
-        <span class="save-status" id="saveStatus">Listo</span>
-        <button class="icon-btn" id="btnExport" title="Exportar todas las notas a carpeta exports_md/">
-          Exportar .md
-        </button>
-        <button class="icon-btn" id="btnHide" title="Ocultar ventana (Esc)">
-          Ocultar
-        </button>
-        <button class="icon-btn danger" id="btnQuit" title="Cerrar completamente la app">
-          ×
-        </button>
+      <div class="title-buttons">
+        <button class="win98-sys-btn" id="btnHide" title="Ocultar ventana (Esc)">_</button>
+        <button class="win98-sys-btn" id="btnQuit" title="Cerrar aplicación">×</button>
       </div>
     </header>
 
+    <!-- Classic Menu / Command Bar -->
+    <div class="menubar">
+      <div class="menubar-left">
+        <button class="win98-btn" id="btnToggleSidebar" title="Mostrar / ocultar lista (Ctrl+\)">Lista</button>
+        <button class="win98-btn active" id="tabNotes" data-tab="notes" title="Notas (Ctrl+1)">Notas</button>
+        <button class="win98-btn" id="tabShortcuts" data-tab="shortcuts" title="Rutas y comandos (Ctrl+2)">Rutas y Comandos</button>
+      </div>
+      <div class="menubar-right">
+        <button class="win98-btn" id="btnTheme" title="Alternar Win98 Clásico / Nocturno">Nocturno</button>
+        <button class="win98-btn" id="btnExport" title="Exportar notas a exports_md/">Exportar .md</button>
+      </div>
+    </div>
+
     <!-- VIEW 1: NOTES -->
     <div class="workspace" id="notesView">
-      <aside class="sidebar">
+      <aside class="sidebar" id="sidebar">
         <div class="search-row">
           <input
             type="text"
             id="searchInput"
-            placeholder="Buscar notas... (Ctrl+K)"
+            placeholder="Buscar..."
             autocomplete="off"
             spellcheck="false"
           />
-          <button class="primary-btn" id="btnNew" title="Nueva nota (Ctrl+N)">+</button>
+          <button class="win98-btn bold" id="btnNew" title="Nueva nota (Ctrl+N)">+ Nueva</button>
         </div>
 
         <div class="tags-bar" id="tagsBar"></div>
@@ -57,70 +56,69 @@
         <div class="editor-toolbar">
           <div class="editor-tags" id="activeTags"></div>
           <div class="toolbar-buttons">
-            <button class="tool-btn" id="btnUndo" title="Deshacer último cambio (Ctrl+Z)" disabled>↶ Deshacer</button>
-            <button class="tool-btn" id="btnPin" title="Fijar nota">☆ Fijar</button>
-            <button class="tool-btn" id="btnPreview" title="Vista previa Markdown (Ctrl+M)">Vista</button>
-            <button class="tool-btn" id="btnCopy" title="Copiar contenido">Copiar</button>
-            <button class="tool-btn danger" id="btnDelete" title="Eliminar nota">Borrar</button>
+            <button class="win98-btn" id="btnUndo" title="Deshacer cambio" disabled>Deshacer</button>
+            <button class="win98-btn" id="btnPin" title="Fijar nota">Fijar</button>
+            <button class="win98-btn" id="btnPreview" title="Vista previa Markdown (Ctrl+M)">Vista</button>
+            <button class="win98-btn" id="btnCopy" title="Copiar contenido">Copiar</button>
+            <button class="win98-btn" id="btnDelete" title="Eliminar nota">Borrar</button>
           </div>
         </div>
 
-        <textarea
-          id="editor"
-          placeholder="Escribe una idea, pega código o usa #tags... (se guarda automáticamente)"
-          spellcheck="false"
-        ></textarea>
-
-        <div id="preview" class="markdown-preview hidden"></div>
-
-        <footer class="editor-footer">
-          <span id="noteStats">0 palabras</span>
-          <span class="footer-hints">Esc ocultar · Ctrl+N nueva · Ctrl+K buscar · Ctrl+1/2 pestañas</span>
-        </footer>
+        <div class="editor-canvas">
+          <textarea
+            id="editor"
+            placeholder="Escribe aquí..."
+            spellcheck="false"
+          ></textarea>
+          <div id="preview" class="markdown-preview hidden"></div>
+        </div>
       </main>
     </div>
 
     <!-- VIEW 2: SHORTCUTS / RUTAS Y COMANDOS -->
     <div class="shortcuts-view hidden" id="shortcutsView">
-      <div class="shortcuts-top">
+      <div class="shortcuts-header">
         <input
           type="text"
           id="shortcutSearch"
-          placeholder="Filtrar rutas, comandos o categorías (ej. aiko, proyectos)..."
+          placeholder="Filtrar rutas, comandos o categorías..."
           autocomplete="off"
           spellcheck="false"
         />
       </div>
 
       <form class="shortcut-form" id="shortcutForm">
-        <input type="text" id="scName" placeholder="Nombre (ej. Carpeta Aiko)" required />
+        <input type="text" id="scName" placeholder="Nombre" required />
         <select id="scKind">
           <option value="path">Ruta / Carpeta</option>
           <option value="command">Comando (PowerShell)</option>
-          <option value="url">URL / App</option>
+          <option value="url">URL</option>
         </select>
         <input type="text" id="scTarget" placeholder="C:\ruta\o\comando o https://..." required />
-        <input type="text" id="scCategory" placeholder="Categoría (ej. aiko)" />
-        <button type="submit" class="primary-btn wide">Agregar</button>
+        <input type="text" id="scCategory" placeholder="Categoría" />
+        <button type="submit" class="win98-btn bold">Agregar</button>
       </form>
 
       <div class="shortcuts-list" id="shortcutsList"></div>
-
-      <footer class="editor-footer">
-        <span id="shortcutsStats">0 accesos guardados</span>
-        <span class="footer-hints">Guardados en tabla shortcuts de notes.db (listos para migrar a Aiko)</span>
-      </footer>
     </div>
+
+    <!-- Classic Windows 98 Sunken Status Bar -->
+    <footer class="statusbar">
+      <div class="status-cell" id="noteStats">0 palabras</div>
+      <div class="status-cell" id="shortcutsStats">0 accesos</div>
+      <div class="status-cell grow" id="hotkeyPill">Ctrl Der + Shift Der · Esc ocultar · Ctrl+N nueva</div>
+      <div class="status-cell right" id="saveStatus">Listo</div>
+    </footer>
   </div>
 
-  <!-- Custom confirmation modal -->
+  <!-- Windows 98 Dialog Modal -->
   <div class="modal-backdrop hidden" id="confirmModal">
     <div class="modal-card" role="dialog" aria-modal="true">
-      <div class="modal-title" id="confirmTitle">Confirmar eliminación</div>
+      <div class="modal-titlebar" id="confirmTitle">Confirmar</div>
       <div class="modal-body" id="confirmMessage">¿Seguro que quieres eliminar este elemento?</div>
       <div class="modal-actions">
-        <button class="tool-btn" id="btnConfirmCancel">Cancelar</button>
-        <button class="tool-btn danger-solid" id="btnConfirmOk">Eliminar</button>
+        <button class="win98-btn bold" id="btnConfirmOk">Aceptar</button>
+        <button class="win98-btn" id="btnConfirmCancel">Cancelar</button>
       </div>
     </div>
   </div>
