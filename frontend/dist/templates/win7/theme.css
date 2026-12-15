@@ -1,0 +1,157 @@
+/* Template: Windows 7 Aero (Glass & Glossy Controls) */
+:root {
+  --face: #eef3fa;
+  --face-dark: #dfe9f5;
+  --light: #ffffff;
+  --light-soft: #f5f9ff;
+  --shadow: #8e9db2;
+  --shadow-dark: #5b6d85;
+  --field-bg: #ffffff;
+  --field-text: #1a2330;
+  --text: #1a2330;
+  --text-muted: #55667a;
+  --title-start: #b7d6f5;
+  --title-end: #8ab8e6;
+  --title-text: #0f243e;
+  --sel-bg: #3399ff;
+  --sel-text: #ffffff;
+  --danger: #b82222;
+  --success: #1b7a38;
+  --font-ui: "Segoe UI", Tahoma, sans-serif;
+  --font-mono: Consolas, "Courier New", monospace;
+}
+
+body.theme-night {
+  --face: #1e2733;
+  --face-dark: #18202a;
+  --light: #3d4f66;
+  --light-soft: #2c394b;
+  --shadow: #0f151d;
+  --shadow-dark: #090d12;
+  --field-bg: #121820;
+  --field-text: #e5eef8;
+  --text: #e5eef8;
+  --text-muted: #8ea3bd;
+  --title-start: #233c59;
+  --title-end: #172a40;
+  --title-text: #eaf4ff;
+  --sel-bg: #2a74c4;
+  --sel-text: #ffffff;
+  --danger: #ff7c7c;
+  --success: #6de090;
+}
+
+.app-shell {
+  border: 1px solid var(--shadow-dark);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  padding: 5px;
+  gap: 5px;
+  background: linear-gradient(180deg, var(--face-dark) 0%, var(--face) 120px);
+}
+
+.topbar {
+  height: 30px;
+  padding: 3px 6px 3px 10px;
+  border-radius: 5px 5px 0 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.55) 0%,
+    var(--title-start) 48%,
+    var(--title-end) 52%,
+    var(--title-start) 100%
+  );
+  border: 1px solid var(--shadow);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  text-shadow: 0 1px 4px rgba(255, 255, 255, 0.65);
+}
+
+body.theme-night .topbar {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+.win98-sys-btn {
+  width: 26px;
+  height: 20px;
+  border-radius: 3px;
+  border: 1px solid var(--shadow-dark);
+  background: linear-gradient(180deg, #f8fbff 0%, #dce9f7 50%, #c1d8ef 52%, #d8e9fa 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  color: #162638;
+}
+
+body.theme-night .win98-sys-btn {
+  background: linear-gradient(180deg, #3b4f68 0%, #2a3a4e 50%, #212e3f 52%, #2c3d52 100%);
+  color: #eaf4ff;
+}
+
+#btnQuit.win98-sys-btn {
+  background: linear-gradient(180deg, #f3a49d 0%, #e06156 50%, #c83326 52%, #d9554a 100%);
+  border-color: #7d1e17;
+  color: #ffffff;
+}
+
+.win98-btn {
+  border-radius: 3px;
+  padding: 4px 10px;
+  border: 1px solid var(--shadow);
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5fb 48%, #dce5f2 52%, #e8eff8 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+body.theme-night .win98-btn {
+  background: linear-gradient(180deg, #324154 0%, #273445 48%, #1e2836 52%, #253242 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.win98-btn:hover:not(:disabled) {
+  border-color: #3c7fb1;
+  background: linear-gradient(180deg, #eaf6fd 0%, #d9f0fc 48%, #bee6fd 52%, #a7d9f5 100%);
+}
+
+body.theme-night .win98-btn:hover:not(:disabled) {
+  border-color: #5ca6e6;
+  background: linear-gradient(180deg, #38587a 0%, #2c4a69 48%, #223b56 52%, #2a4868 100%);
+}
+
+.win98-btn.active {
+  border-color: #2c628b;
+  background: linear-gradient(180deg, #cde8fb 0%, #b4dbf8 48%, #98cbf4 52%, #b6dcf8 100%);
+  box-shadow: inset 0 1px 2px rgba(24, 65, 105, 0.25);
+}
+
+body.theme-night .win98-btn.active {
+  border-color: #66b2f5;
+  background: linear-gradient(180deg, #2d5c8c 0%, #244c75 48%, #1c3d60 52%, #254d76 100%);
+}
+
+input[type="text"],
+input[type="password"],
+input[type="number"],
+select,
+.notes-list,
+.editor-canvas,
+.shortcuts-list,
+.bridge-list {
+  border-radius: 3px;
+  border: 1px solid var(--shadow);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.modal-card {
+  border-radius: 6px;
+  border: 1px solid var(--shadow-dark);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  padding: 5px;
+}
+
+.modal-titlebar {
+  border-radius: 4px 4px 0 0;
+  padding: 5px 10px;
+}
+
+.status-cell,
+.bridge-pill {
+  border-radius: 3px;
+  border: 1px solid var(--shadow);
+}

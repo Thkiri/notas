@@ -530,6 +530,7 @@ body.theme-night .markdown-preview .tag-inline {
   gap: 10px;
   padding: 6px 8px;
   border-bottom: 1px dotted var(--shadow);
+  cursor: pointer;
 }
 
 .shortcut-card:hover {

@@ -174,6 +174,7 @@ func TestAppMethodsAndSecurityValidation(t *testing.T) {
 	// UserSettings save, reload, normalization, and reset
 	custom := app.DefaultSettings()
 	custom.GlobalHotkey = "alt+space"
+	custom.ThemeTemplate = "win11"
 	custom.Tabs["bridge"] = false
 	custom.DefaultTab = "bridge" // should fall back to "notes" since bridge tab is hidden
 	custom.Buttons["export"] = false

@@ -43,6 +43,7 @@ const Bridge = {
 
 const DEFAULT_SETTINGS = {
   global_hotkey: "rctrl+rshift",
+  theme_template: "win98",
   default_tab: "notes",
   always_on_top: false,
   start_sidebar_hidden: false,
@@ -173,7 +174,9 @@ const el = {
   bridgeSendForm: document.getElementById("bridgeSendForm"),
   bridgeSendInput: document.getElementById("bridgeSendInput"),
   statusBar: document.getElementById("statusBar"),
+  themeStylesheet: document.getElementById("themeStylesheet"),
   settingsModal: document.getElementById("settingsModal"),
+  setThemeTemplate: document.getElementById("setThemeTemplate"),
   setDefaultTab: document.getElementById("setDefaultTab"),
   setTabShortcuts: document.getElementById("setTabShortcuts"),
   setTabBridge: document.getElementById("setTabBridge"),
@@ -513,7 +516,7 @@ function renderShortcuts() {
       const safeKind = Object.prototype.hasOwnProperty.call(kindLabel, s.kind) ? s.kind : "unknown";
       const label = kindLabel[safeKind] || "Desconocido";
       return `
-      <div class="shortcut-card" data-id="${s.id}">
+      <div class="shortcut-card" data-id="${s.id}" title="Doble clic para abrir">
         <div class="shortcut-info">
           <div class="shortcut-title-row">
             <span class="shortcut-name">${escapeHtml(s.name)}</span>
@@ -830,7 +833,7 @@ function bindEvents() {
   const applyTheme = (theme) => {
     const isNight = theme === "night";
     document.body.classList.toggle("theme-night", isNight);
-    el.btnTheme.textContent = isNight ? "Clásico 98" : "Nocturno";
+    updateThemeButtonLabel();
     try {
       localStorage.setItem("secondbrain-theme-98", theme);
     } catch (_) {}
@@ -1001,6 +1004,18 @@ function bindEvents() {
       showToast("Ruta / comando guardado");
     } catch (err) {
       reportError("Error agregando ruta", err);
+    }
+  });
+
+  el.shortcutsList.addEventListener("dblclick", async (e) => {
+    if (e.target.closest("button")) return;
+    const card = e.target.closest(".shortcut-card[data-id]");
+    if (!card || !Bridge.isReady()) return;
+    try {
+      const msg = await Bridge.runShortcut(Number(card.dataset.id));
+      showToast(msg || "Ejecutado");
+    } catch (err) {
+      reportError("Error ejecutando", err);
     }
   });
 
@@ -1201,6 +1216,9 @@ function bindEvents() {
   el.settingsModal.addEventListener("click", (e) => {
     if (e.target === el.settingsModal) closeSettingsModal();
   });
+  el.setThemeTemplate.addEventListener("change", () => {
+    applyTemplateStylesheet(el.setThemeTemplate.value);
+  });
 
   el.keybindingsGrid.addEventListener("click", (e) => {
     const clearBtn = e.target.closest("button[data-kb-clear]");
@@ -1376,6 +1394,36 @@ function matchesShortcut(e, combo) {
   );
 }
 
+const ALLOWED_TEMPLATES = new Set(["win98", "win7", "win11", "terminal"]);
+
+const THEME_TOGGLE_LABELS = {
+  win98: { light: "Clásico 98", dark: "Nocturno" },
+  win7: { light: "Claro 7", dark: "Nocturno" },
+  win11: { light: "Claro 11", dark: "Nocturno" },
+  terminal: { light: "Verde CRT", dark: "Ámbar CRT" },
+};
+
+let currentAppliedTemplate = "win98";
+
+function updateThemeButtonLabel(tpl = currentAppliedTemplate) {
+  if (!el.btnTheme) return;
+  const labels = THEME_TOGGLE_LABELS[tpl] || THEME_TOGGLE_LABELS.win98;
+  const isNight = document.body.classList.contains("theme-night");
+  el.btnTheme.textContent = isNight ? labels.light : labels.dark;
+}
+
+function applyTemplateStylesheet(tpl) {
+  const safe = ALLOWED_TEMPLATES.has(tpl) ? tpl : "win98";
+  currentAppliedTemplate = safe;
+  if (el.themeStylesheet) {
+    const targetHref = `templates/${safe}/theme.css`;
+    if (el.themeStylesheet.getAttribute("href") !== targetHref) {
+      el.themeStylesheet.setAttribute("href", targetHref);
+    }
+  }
+  updateThemeButtonLabel(safe);
+}
+
 function applySettings(rawSettings, isInitial = false) {
   const merged = {
     ...DEFAULT_SETTINGS,
@@ -1388,6 +1436,7 @@ function applySettings(rawSettings, isInitial = false) {
     },
   };
   state.settings = merged;
+  applyTemplateStylesheet(merged.theme_template);
 
   // Tabs visibility
   el.tabShortcuts.classList.toggle("hidden", !merged.tabs.shortcuts);
@@ -1433,6 +1482,7 @@ function applySettings(rawSettings, isInitial = false) {
 }
 
 function populateSettingsModal(s) {
+  el.setThemeTemplate.value = s.theme_template || "win98";
   el.setDefaultTab.value = s.default_tab || "notes";
   el.setTabShortcuts.checked = s.tabs.shortcuts !== false;
   el.setTabBridge.checked = s.tabs.bridge !== false;
@@ -1467,6 +1517,7 @@ function populateSettingsModal(s) {
 function collectSettingsFromModal() {
   return {
     global_hotkey: el.setGlobalHotkey.value,
+    theme_template: el.setThemeTemplate.value,
     default_tab: el.setDefaultTab.value,
     always_on_top: el.setAlwaysOnTop.checked,
     start_sidebar_hidden: el.setStartSidebarHidden.checked,
@@ -1496,6 +1547,7 @@ function openSettingsModal() {
 
 function closeSettingsModal() {
   el.settingsModal.classList.add("hidden");
+  applyTemplateStylesheet(state.settings.theme_template);
 }
 
 async function waitForWails() {

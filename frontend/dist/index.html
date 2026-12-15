@@ -6,6 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' wails:; script-src 'self' 'unsafe-inline' wails:; style-src 'self' 'unsafe-inline' wails:; img-src 'self' data:; connect-src 'self' wails:;" />
   <title>Second Brain</title>
   <link rel="stylesheet" href="styles.css" />
+  <link id="themeStylesheet" rel="stylesheet" href="templates/win98/theme.css" />
 </head>
 <body>
   <div class="app-shell">
@@ -183,7 +184,16 @@
       <div class="modal-titlebar">Ajustes de Second Brain</div>
       <div class="settings-body">
         <div class="settings-section">
-          <div class="settings-section-title">Vistas y Pestañas</div>
+          <div class="settings-section-title">Vistas y Estilo</div>
+          <div class="settings-row">
+            <label for="setThemeTemplate">Template / Estilo</label>
+            <select id="setThemeTemplate">
+              <option value="win98">Windows 98 Clásico</option>
+              <option value="win7">Windows 7 Aero</option>
+              <option value="win11">Windows 11 Fluent</option>
+              <option value="terminal">Terminal Retro CRT</option>
+            </select>
+          </div>
           <div class="settings-row">
             <label for="setDefaultTab">Pestaña inicial</label>
             <select id="setDefaultTab">

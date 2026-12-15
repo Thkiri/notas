@@ -160,6 +160,10 @@ func (a *App) Startup(ctx context.Context) {
 	if a.bridgeSvc != nil {
 		a.bridgeSvc.Start()
 	}
+	go func() {
+		time.Sleep(80 * time.Millisecond)
+		platform.FocusWindowByTitle(WindowTitle, alwaysOnTop)
+	}()
 }
 
 func (a *App) Shutdown(ctx context.Context) {
@@ -363,11 +367,12 @@ func (a *App) ShowWindow() bool {
 	runtime.WindowShow(a.ctx)
 	runtime.WindowUnminimise(a.ctx)
 	a.visible = true
+	keepOnTop := a.settings.AlwaysOnTop
 	a.mu.Unlock()
 
 	go func() {
 		time.Sleep(50 * time.Millisecond)
-		platform.FocusWindowByTitle(WindowTitle)
+		platform.FocusWindowByTitle(WindowTitle, keepOnTop)
 		runtime.EventsEmit(a.ctx, "quick-show")
 	}()
 	return true
@@ -377,7 +382,7 @@ func (a *App) ToggleWindow() {
 	a.mu.Lock()
 	vis := a.visible
 	a.mu.Unlock()
-	if vis {
+	if vis && platform.IsWindowForeground(WindowTitle) {
 		a.HideWindow()
 	} else {
 		a.ShowWindow()

@@ -19,9 +19,15 @@ const (
 	vkN        = 0x4E
 	vkLShift   = 0xA0
 	vkRShift   = 0xA1
-	vkLControl = 0xA2
-	vkRControl = 0xA3
-	swShow     = 5
+	vkLControl     = 0xA2
+	vkRControl     = 0xA3
+	swShow         = 5
+	swRestore      = 9
+	swpNoSize      = 0x0001
+	swpNoMove      = 0x0002
+	swpShowWindow  = 0x0040
+	hwndTopMost    = ^uintptr(0)     // (HWND)-1
+	hwndNoTopMost  = ^uintptr(1)     // (HWND)-2
 )
 
 var (
@@ -29,9 +35,14 @@ var (
 	procGetAsyncKeyState         = user32.NewProc("GetAsyncKeyState")
 	procFindWindowW              = user32.NewProc("FindWindowW")
 	procGetWindowThreadProcessId = user32.NewProc("GetWindowThreadProcessId")
+	procGetForegroundWindow      = user32.NewProc("GetForegroundWindow")
+	procAttachThreadInput        = user32.NewProc("AttachThreadInput")
+	procIsIconic                 = user32.NewProc("IsIconic")
 	procShowWindow               = user32.NewProc("ShowWindow")
+	procSetWindowPos             = user32.NewProc("SetWindowPos")
 	procBringWindowToTop         = user32.NewProc("BringWindowToTop")
 	procSetForegroundWindow      = user32.NewProc("SetForegroundWindow")
+	procGetCurrentThreadId       = kernel32.NewProc("GetCurrentThreadId")
 )
 
 func isKeyDown(vk uintptr) bool {
@@ -78,7 +89,30 @@ func isPresetDown(preset string) bool {
 	}
 }
 
-func FocusWindowByTitle(title string) {
+// IsWindowForeground returns true only when our process's window with the given title
+// is currently the active foreground window.
+func IsWindowForeground(title string) bool {
+	ptr, err := syscall.UTF16PtrFromString(title)
+	if err != nil {
+		return false
+	}
+	hwnd, _, _ := procFindWindowW.Call(0, uintptr(unsafe.Pointer(ptr)))
+	if hwnd == 0 {
+		return false
+	}
+	var pid uint32
+	procGetWindowThreadProcessId.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
+	if int(pid) != os.Getpid() {
+		return false
+	}
+	fgHwnd, _, _ := procGetForegroundWindow.Call()
+	return fgHwnd == hwnd
+}
+
+// FocusWindowByTitle brings our window cleanly to the foreground when opened/summoned.
+// When keepOnTop is false, it pulses HWND_TOPMOST -> HWND_NOTOPMOST so it pops in front
+// immediately, then behaves like a normal window that other apps can cover afterwards.
+func FocusWindowByTitle(title string, keepOnTop bool) {
 	ptr, err := syscall.UTF16PtrFromString(title)
 	if err != nil {
 		return
@@ -92,9 +126,34 @@ func FocusWindowByTitle(title string) {
 	if int(pid) != os.Getpid() {
 		return
 	}
-	procShowWindow.Call(hwnd, swShow)
+
+	if iconic, _, _ := procIsIconic.Call(hwnd); iconic != 0 {
+		procShowWindow.Call(hwnd, swRestore)
+	} else {
+		procShowWindow.Call(hwnd, swShow)
+	}
+
+	fgHwnd, _, _ := procGetForegroundWindow.Call()
+	fgThread, _, _ := procGetWindowThreadProcessId.Call(fgHwnd, 0)
+	curThread, _, _ := procGetCurrentThreadId.Call()
+	attached := false
+	if fgThread != 0 && fgThread != curThread {
+		if ret, _, _ := procAttachThreadInput.Call(curThread, fgThread, 1); ret != 0 {
+			attached = true
+		}
+	}
+
+	flags := uintptr(swpNoMove | swpNoSize | swpShowWindow)
+	procSetWindowPos.Call(hwnd, hwndTopMost, 0, 0, 0, 0, flags)
+	if !keepOnTop {
+		procSetWindowPos.Call(hwnd, hwndNoTopMost, 0, 0, 0, 0, flags)
+	}
 	procBringWindowToTop.Call(hwnd)
 	procSetForegroundWindow.Call(hwnd)
+
+	if attached {
+		procAttachThreadInput.Call(curThread, fgThread, 0)
+	}
 }
 
 type HotkeyListener struct {

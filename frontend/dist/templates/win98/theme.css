@@ -1,0 +1,44 @@
+/* Template: Windows 98 Clásico (+ Nocturno)
+ * Uses the base Win98 3D bevel system defined in styles.css.
+ */
+:root {
+  --face: #c0c0c0;
+  --face-dark: #b0b0b0;
+  --light: #ffffff;
+  --light-soft: #dfdfdf;
+  --shadow: #808080;
+  --shadow-dark: #000000;
+  --field-bg: #ffffff;
+  --field-text: #000000;
+  --text: #000000;
+  --text-muted: #555555;
+  --title-start: #000080;
+  --title-end: #1084d0;
+  --title-text: #ffffff;
+  --sel-bg: #000080;
+  --sel-text: #ffffff;
+  --danger: #9b0000;
+  --success: #006400;
+  --font-ui: Tahoma, "MS Sans Serif", "Segoe UI", sans-serif;
+  --font-mono: "Courier New", Consolas, monospace;
+}
+
+body.theme-night {
+  --face: #2b2d30;
+  --face-dark: #232528;
+  --light: #4a4d52;
+  --light-soft: #3a3d42;
+  --shadow: #18191b;
+  --shadow-dark: #0c0d0e;
+  --field-bg: #16181a;
+  --field-text: #e4e6eb;
+  --text: #e4e6eb;
+  --text-muted: #9aa0a6;
+  --title-start: #1d3557;
+  --title-end: #2c5282;
+  --title-text: #ffffff;
+  --sel-bg: #2c5282;
+  --sel-text: #ffffff;
+  --danger: #ff7b7b;
+  --success: #7fd88b;
+}

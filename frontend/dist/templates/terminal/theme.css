@@ -1,0 +1,101 @@
+/* Template: Terminal / Retro CRT (Phosphor Green + Amber Night) */
+:root {
+  --face: #0c120e;
+  --face-dark: #070b08;
+  --light: #255236;
+  --light-soft: #1a3a26;
+  --shadow: #173322;
+  --shadow-dark: #050806;
+  --field-bg: #060a07;
+  --field-text: #45ff96;
+  --text: #45ff96;
+  --text-muted: #2a8a55;
+  --title-start: #0f2919;
+  --title-end: #0f2919;
+  --title-text: #45ff96;
+  --sel-bg: #45ff96;
+  --sel-text: #060a07;
+  --danger: #ff5c5c;
+  --success: #45ff96;
+  --font-ui: Consolas, "Cascadia Mono", "Courier New", monospace;
+  --font-mono: Consolas, "Cascadia Mono", "Courier New", monospace;
+}
+
+body.theme-night {
+  /* Amber CRT variant */
+  --face: #120e09;
+  --face-dark: #0b0805;
+  --light: #5c4016;
+  --light-soft: #3d2b0f;
+  --shadow: #33230c;
+  --shadow-dark: #070503;
+  --field-bg: #080604;
+  --field-text: #ffb74d;
+  --text: #ffb74d;
+  --text-muted: #9e6c24;
+  --title-start: #261a09;
+  --title-end: #261a09;
+  --title-text: #ffb74d;
+  --sel-bg: #ffb74d;
+  --sel-text: #080604;
+  --danger: #ff6b6b;
+  --success: #ffd180;
+}
+
+.app-shell {
+  border: 1px solid var(--light);
+  box-shadow: none;
+  padding: 5px;
+  gap: 5px;
+}
+
+.topbar {
+  border: 1px solid var(--light);
+  background: var(--title-start);
+}
+
+.win98-btn,
+.win98-sys-btn {
+  border: 1px solid var(--light);
+  box-shadow: none;
+  background: var(--face-dark);
+  color: var(--text);
+}
+
+.win98-btn:hover:not(:disabled),
+.win98-sys-btn:hover {
+  background: var(--light-soft);
+}
+
+.win98-btn.active {
+  background: var(--sel-bg);
+  color: var(--sel-text);
+  border-color: var(--sel-bg);
+}
+
+input[type="text"],
+input[type="password"],
+input[type="number"],
+select,
+.notes-list,
+.editor-canvas,
+.shortcuts-list,
+.bridge-list,
+.status-cell,
+.bridge-pill,
+.bridge-config,
+.settings-section {
+  border: 1px solid var(--light);
+  box-shadow: none;
+}
+
+.modal-card {
+  border: 1px solid var(--text);
+  box-shadow: 0 0 0 1px var(--shadow-dark), 6px 6px 0 rgba(0, 0, 0, 0.7);
+}
+
+.toast {
+  background: var(--sel-bg);
+  color: var(--sel-text);
+  border: 1px solid var(--text);
+}

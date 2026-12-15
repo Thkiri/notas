@@ -11,6 +11,7 @@ import (
 
 type UserSettings struct {
 	GlobalHotkey       string            `json:"global_hotkey"`
+	ThemeTemplate      string            `json:"theme_template"`
 	DefaultTab         string            `json:"default_tab"`
 	AlwaysOnTop        bool              `json:"always_on_top"`
 	StartSidebarHidden bool              `json:"start_sidebar_hidden"`
@@ -23,6 +24,7 @@ type UserSettings struct {
 func DefaultSettings() UserSettings {
 	return UserSettings{
 		GlobalHotkey:       "rctrl+rshift",
+		ThemeTemplate:      "win98",
 		DefaultTab:         "notes",
 		AlwaysOnTop:        false,
 		StartSidebarHidden: false,
@@ -54,10 +56,20 @@ func DefaultSettings() UserSettings {
 	}
 }
 
+func normalizeThemeTemplate(tpl string) string {
+	switch strings.ToLower(strings.TrimSpace(tpl)) {
+	case "win98", "win7", "win11", "terminal":
+		return strings.ToLower(strings.TrimSpace(tpl))
+	default:
+		return "win98"
+	}
+}
+
 func NormalizeSettings(in UserSettings) UserSettings {
 	def := DefaultSettings()
 	out := UserSettings{
 		GlobalHotkey:       platform.NormalizeHotkeyPreset(in.GlobalHotkey),
+		ThemeTemplate:      normalizeThemeTemplate(in.ThemeTemplate),
 		DefaultTab:         strings.ToLower(strings.TrimSpace(in.DefaultTab)),
 		AlwaysOnTop:        in.AlwaysOnTop,
 		StartSidebarHidden: in.StartSidebarHidden,
