@@ -3,266 +3,510 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' wails:; script-src 'self' 'unsafe-inline' wails:; style-src 'self' 'unsafe-inline' wails:; img-src 'self' data:; connect-src 'self' wails:;" />
   <title>Second Brain</title>
-  <link rel="stylesheet" href="styles.css" />
-  <link id="themeStylesheet" rel="stylesheet" href="templates/win98/theme.css" />
+  <link id="theme-stylesheet" rel="stylesheet" href="themes/grafito.css" />
+  <link rel="stylesheet" href="static/styles.css" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- Classic Windows 98 Title Bar (draggable in Wails) -->
-    <header class="topbar">
-      <div class="title-left">
-        <span class="win98-icon" aria-hidden="true">▤</span>
-        <span class="win98-title">Second Brain — Notas</span>
+    <!-- 48px Consistent Left Icon Rail -->
+    <aside class="rail" aria-label="Navegación principal">
+      <div class="rail-group">
+        <button id="rail-notes" class="rail-btn" data-active="true" title="Notas (Ctrl+1)" aria-label="Notas">
+          <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path stroke-linecap="round" stroke-linejoin="round" d="M14 3v5h5M9 13h6M9 17h4"/></svg>
+        </button>
+        <button id="rail-graph" class="rail-btn" data-active="false" title="Mapas / Grafos (Ctrl+2)" aria-label="Mapas y Grafos">
+          <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path stroke-linecap="round" d="M8.2 7.2 15.5 7M7.3 8.2l3.5 7.5M16.7 9.2l-3.5 6.5"/></svg>
+        </button>
+        <button id="rail-routes" class="rail-btn" data-active="false" title="Rutas y Comandos (Ctrl+3)" aria-label="Rutas y Comandos">
+          <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="m7 10 3 2.5L7 15m5 0h5"/></svg>
+        </button>
+        <button id="rail-bridge" class="rail-btn" data-active="false" title="Puente móvil (Ctrl+4)" aria-label="Puente móvil">
+          <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path stroke-linecap="round" d="M11 17h2"/></svg>
+        </button>
       </div>
-      <div class="title-buttons">
-        <button class="win98-sys-btn" id="btnHide" title="Ocultar ventana (Esc)">_</button>
-        <button class="win98-sys-btn" id="btnQuit" title="Cerrar aplicación">×</button>
-      </div>
-    </header>
 
-    <!-- Classic Menu / Command Bar -->
-    <div class="menubar">
-      <div class="menubar-left">
-        <button class="win98-btn" id="btnToggleSidebar" title="Mostrar / ocultar lista (Ctrl+\)">Lista</button>
-        <button class="win98-btn active" id="tabNotes" data-tab="notes" title="Notas (Ctrl+1)">Notas</button>
-        <button class="win98-btn" id="tabShortcuts" data-tab="shortcuts" title="Rutas y comandos (Ctrl+2)">Rutas y Comandos</button>
-        <button class="win98-btn" id="tabBridge" data-tab="bridge" title="Puente PC ↔ Celular (Ctrl+3)">Puente</button>
+      <div class="rail-group">
+        <button id="rail-settings" class="rail-btn" data-active="false" title="Ajustes del sistema" aria-label="Ajustes del sistema">
+          <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
       </div>
-      <div class="menubar-right">
-        <button class="win98-btn" id="btnTheme" title="Alternar Win98 Clásico / Nocturno">Nocturno</button>
-        <button class="win98-btn" id="btnExport" title="Exportar notas a exports_md/">Exportar .md</button>
-        <button class="win98-btn" id="btnSettings" title="Personalizar vistas, botones y atajos">Ajustes</button>
-      </div>
-    </div>
+    </aside>
 
-    <!-- VIEW 1: NOTES -->
-    <div class="workspace" id="notesView">
-      <aside class="sidebar" id="sidebar">
-        <div class="search-row">
-          <input
-            type="text"
-            id="searchInput"
-            placeholder="Buscar..."
-            autocomplete="off"
-            spellcheck="false"
-          />
-          <button class="win98-btn bold" id="btnNew" title="Nueva nota (Ctrl+N)">+ Nueva</button>
+    <!-- Main Column -->
+    <div class="main-col">
+      <!-- 48px Frameless Contextual Header -->
+      <header class="top-header">
+        <div class="header-left">
+          <span id="header-title" class="header-title">Notas</span>
+          <span id="header-count" class="header-badge">0</span>
         </div>
 
-        <div class="tags-bar" id="tagsBar"></div>
-        <div class="notes-list" id="notesList"></div>
-      </aside>
-
-      <main class="editor-pane">
-        <div class="editor-toolbar">
-          <div class="editor-tags" id="activeTags"></div>
-          <div class="toolbar-buttons">
-            <button class="win98-btn" id="btnUndo" title="Deshacer cambio" disabled>Deshacer</button>
-            <button class="win98-btn" id="btnPin" title="Fijar nota">Fijar</button>
-            <button class="win98-btn" id="btnPreview" title="Vista previa Markdown (Ctrl+M)">Vista</button>
-            <button class="win98-btn" id="btnCopy" title="Copiar contenido">Copiar</button>
-            <button class="win98-btn" id="btnDelete" title="Eliminar nota">Borrar</button>
+        <div class="header-center">
+          <div class="search-box">
+            <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
+            <input id="global-search-input" type="text" placeholder="Buscar notas, #tags o [[enlaces]]..." />
+            <button id="global-search-clear" class="btn-ghost hidden" title="Limpiar búsqueda">×</button>
+            <button id="btn-palette-kbd" class="kbd-btn" title="Paleta rápida (Ctrl+K)">Ctrl+K</button>
           </div>
         </div>
 
-        <div class="editor-canvas">
-          <textarea
-            id="editor"
-            placeholder="Escribe aquí..."
-            spellcheck="false"
-          ></textarea>
-          <div id="preview" class="markdown-preview hidden"></div>
+        <div class="header-right">
+          <div id="notes-mode-switcher" class="seg-group">
+            <button data-mode="hub" class="seg-btn" data-active="true">Hub</button>
+            <button data-mode="focus" class="seg-btn" data-active="false">Foco</button>
+            <button data-mode="stream" class="seg-btn" data-active="false">Flujo</button>
+          </div>
+          <button id="btn-primary-action" class="btn-primary">
+            <span id="primary-action-label">+ Nueva nota</span>
+          </button>
+          <div class="win-controls">
+            <button id="win-hide" class="win-btn" title="Ocultar a bandeja (Esc)">—</button>
+            <button id="win-close" class="win-btn" title="Ocultar ventana">✕</button>
+          </div>
         </div>
+      </header>
+
+      <main class="main-view">
+        <!-- 1. HUB -->
+        <section id="view-hub" class="scroll-view">
+          <div class="container-lg">
+            <form id="hub-quick-form" class="quick-capture">
+              <input id="hub-quick-input" type="text" placeholder="Anotar una idea rápida... (usa #tags o [[enlaces]] y presiona Enter)" />
+              <button type="button" id="hub-quick-check" class="btn-ghost">+ Tarea</button>
+              <button type="submit" class="btn-secondary">Guardar ↵</button>
+            </form>
+
+            <div class="filter-strip">
+              <div class="tab-row">
+                <button data-hub-filter="all" class="tab-underline" data-active="true">Todas</button>
+                <button data-hub-filter="pinned" class="tab-underline" data-active="false">Fijadas</button>
+                <button data-hub-filter="linked" class="tab-underline" data-active="false">Con enlaces</button>
+                <button data-hub-filter="untagged" class="tab-underline" data-active="false">Sin etiqueta</button>
+              </div>
+              <div class="filter-actions">
+                <button id="btn-tag-popover" popovertarget="tag-popover" class="btn-secondary"><span id="tag-filter-label"># Etiquetas</span> ▾</button>
+                <button id="btn-sort-popover" popovertarget="sort-popover" class="btn-secondary"><span id="sort-filter-label">Recientes</span> ▾</button>
+                <button id="btn-clear-filters" class="btn-ghost hidden" style="color:var(--link)">Limpiar</button>
+                <div class="seg-group">
+                  <button id="btn-hub-grid" class="seg-btn" data-active="true" title="Grilla">▦</button>
+                  <button id="btn-hub-compact" class="seg-btn" data-active="false" title="Lista compacta">☰</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="meta-row">
+              <span id="hub-showing">Cargando notas...</span>
+              <span>Clic en cualquier tarjeta para editar directamente</span>
+            </div>
+
+            <div id="hub-cards" class="cards-grid"></div>
+
+            <div id="hub-pagination" class="pagination-bar hidden">
+              <span id="hub-page-info">Página 1 de 1</span>
+              <div style="display:flex;gap:6px">
+                <button id="hub-prev-page" class="btn-secondary">← Anterior</button>
+                <button id="hub-next-page" class="btn-secondary">Siguiente →</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. FLUJO -->
+        <section id="view-stream" class="scroll-view hidden">
+          <div class="container-md">
+            <form id="stream-composer" class="stream-composer">
+              <textarea id="stream-input" rows="2" placeholder="¿Qué quieres anotar ahora? Usa #tags o [[enlaces]]..."></textarea>
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)">
+                <span>Se guarda directo en tus notas</span>
+                <button type="submit" class="btn-primary">Agregar al flujo ↵</button>
+              </div>
+            </form>
+            <div id="stream-tag-bar" class="chip-row"></div>
+            <div id="stream-feed"></div>
+            <div id="stream-more-wrap" class="hidden" style="text-align:center">
+              <button id="stream-load-more" class="btn-secondary">Cargar más</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. EDITOR DIRECTO / MODO FOCO -->
+        <section id="view-editor" class="editor-view hidden">
+          <div class="editor-subbar">
+            <div style="display:flex;align-items:center;gap:6px;min-width:0">
+              <button id="btn-back-hub" class="btn-ghost">← Volver</button>
+              <div id="focus-nav" class="hidden" style="display:flex;gap:4px">
+                <button id="focus-prev" class="btn-secondary" style="padding:0 8px" title="Nota anterior">‹</button>
+                <button id="focus-next" class="btn-secondary" style="padding:0 8px" title="Nota siguiente">›</button>
+              </div>
+              <button id="editor-breadcrumb-btn" class="btn-ghost" title="Cambiar nota (Ctrl+K)">
+                <span id="editor-breadcrumb">Sin título</span> ▾
+              </button>
+            </div>
+
+            <div class="fmt-bar">
+              <button type="button" data-fmt="h2" class="fmt-btn" title="Subtítulo"><strong>H2</strong></button>
+              <button type="button" data-fmt="bold" class="fmt-btn" title="Negrita (Ctrl+B)"><strong>B</strong></button>
+              <button type="button" data-fmt="italic" class="fmt-btn" title="Cursiva (Ctrl+I)"><em>I</em></button>
+              <button type="button" data-fmt="todo" class="fmt-btn" title="Insertar tarea">☑ Tarea</button>
+              <button type="button" data-fmt="list" class="fmt-btn" title="Lista">• Lista</button>
+              <button type="button" data-fmt="code" class="fmt-btn mono" title="Código">&lt;/&gt;</button>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:4px">
+              <button id="ed-undo" class="btn-ghost" title="Deshacer">Deshacer</button>
+              <button id="ed-pin" class="btn-ghost" title="Fijar nota">☆ Fijar</button>
+              <button id="ed-copy" class="btn-ghost" title="Copiar texto">Copiar</button>
+              <button id="ed-delete" class="btn-ghost" style="color:var(--danger)" title="Borrar nota">Borrar</button>
+            </div>
+          </div>
+
+          <div class="editor-scroll">
+            <div class="editor-column">
+              <input id="ed-title" type="text" class="ed-title-input" placeholder="Título de la nota..." />
+              <div class="ed-tags-bar">
+                <span id="ed-updated">Guardado</span>
+                <span>·</span>
+                <div id="ed-tags-list" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+                <input id="ed-add-tag" type="text" class="tag-add-input" placeholder="+ #etiqueta" />
+              </div>
+              <div id="ed-rich" class="rich-editor" contenteditable="true" spellcheck="true" data-placeholder="Empieza a escribir tu nota aquí... Usa la barra superior para subtítulos, tareas o código."></div>
+              <div id="ed-links-footer" class="ed-links-footer hidden"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. MAPAS / GRAFOS MULTI-PESTAÑA -->
+        <section id="view-graph" class="graph-view hidden">
+          <div class="graph-tabs-bar">
+            <div id="graph-tabs-list" class="graph-tabs-list"></div>
+            <div id="graph-active-tags" style="display:flex;align-items:center;gap:6px;color:var(--muted)"></div>
+          </div>
+          <div class="graph-body">
+            <div class="graph-stage">
+              <canvas id="graph-canvas"></canvas>
+              <div class="graph-zoom-box">
+                <button id="graph-zoom-in" class="btn-ghost" style="padding:0 8px">+</button>
+                <button id="graph-zoom-out" class="btn-ghost" style="padding:0 8px">−</button>
+                <button id="graph-reset" class="btn-ghost">Centrar</button>
+              </div>
+            </div>
+            <aside class="graph-preview">
+              <div style="display:flex;flex-direction:column;gap:10px;overflow-y:auto">
+                <h3 id="gp-title" style="margin:0;font-size:15px">Selecciona un nodo</h3>
+                <div id="gp-tags" style="display:flex;flex-wrap:wrap;gap:5px"></div>
+                <p id="gp-excerpt" style="margin:0;font-size:12.5px;line-height:1.55;color:var(--muted)"></p>
+                <div style="padding-top:10px;border-top:1px solid var(--border)">
+                  <div style="font-size:11.5px;color:var(--muted);margin-bottom:6px">Conexiones</div>
+                  <div id="gp-links" style="display:flex;flex-direction:column;gap:4px;font-size:12px"></div>
+                </div>
+              </div>
+              <button id="gp-open" class="btn-secondary" style="justify-content:center;height:34px">Abrir nota para editar</button>
+            </aside>
+          </div>
+        </section>
+
+        <!-- 5. RUTAS Y COMANDOS -->
+        <section id="view-routes" class="scroll-view hidden">
+          <div class="container-lg">
+            <div class="filter-strip">
+              <div class="tab-row">
+                <button data-route-type="all" class="route-tab tab-underline" data-active="true">Todos</button>
+                <button data-route-type="path" class="route-tab tab-underline" data-active="false">Carpetas / Archivos</button>
+                <button data-route-type="command" class="route-tab tab-underline" data-active="false">Comandos</button>
+                <button data-route-type="url" class="route-tab tab-underline" data-active="false">URLs</button>
+              </div>
+              <span style="font-size:12px;color:var(--muted)">Doble clic para abrir o ejecutar</span>
+            </div>
+            <div id="routes-grid" class="routes-grid"></div>
+          </div>
+        </section>
+
+        <!-- 6. PUENTE MÓVIL -->
+        <section id="view-bridge" class="bridge-view hidden">
+          <div class="bridge-bar">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+              <span id="bridge-wifi-status" class="header-badge">Wi-Fi: comprobando...</span>
+              <span id="bridge-tg-status" class="header-badge">Telegram: sin configurar</span>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button id="bridge-open-inbox" class="btn-secondary">Carpeta Inbox</button>
+              <button id="bridge-open-config" class="btn-secondary">Configurar</button>
+            </div>
+          </div>
+          <div id="bridge-list" class="scroll-view" style="display:flex;flex-direction:column;gap:10px"></div>
+          <form id="bridge-send-form" class="bridge-send">
+            <input id="bridge-send-input" type="text" class="text-input" style="flex:1" placeholder="Escribir mensaje para enviar a tu celular (vía Telegram)..." />
+            <button type="submit" class="btn-primary">Enviar al celular</button>
+          </form>
+        </section>
+
+        <!-- 7. AJUSTES DEL SISTEMA -->
+        <section id="view-settings" class="scroll-view hidden">
+          <div class="container-md">
+            <div class="filter-strip">
+              <div class="tab-row">
+                <button data-set-tab="general" class="set-tab tab-underline" data-active="true">General y Apariencia</button>
+                <button data-set-tab="shortcuts" class="set-tab tab-underline" data-active="false">Atajos</button>
+                <button data-set-tab="bridge" class="set-tab tab-underline" data-active="false">Puente Móvil</button>
+                <button data-set-tab="data" class="set-tab tab-underline" data-active="false">Datos y Respaldo</button>
+              </div>
+            </div>
+
+            <!-- General -->
+            <div id="set-panel-general" style="display:flex;flex-direction:column;gap:12px">
+              <div class="setting-card setting-row">
+                <div>
+                  <div style="font-weight:600">Vista inicial de Notas</div>
+                  <div style="font-size:12px;color:var(--muted)">Cómo prefieres abrir la sección de Notas.</div>
+                </div>
+                <select id="set-notes-mode" class="select-input">
+                  <option value="hub">Hub (tarjetas paginadas)</option>
+                  <option value="focus">Foco (editor directo)</option>
+                  <option value="stream">Flujo diario</option>
+                </select>
+              </div>
+
+              <div class="setting-card setting-row">
+                <div>
+                  <div style="font-weight:600">Paleta / Plantilla visual</div>
+                  <div style="font-size:12px;color:var(--muted)">Cambia el tema al instante manteniendo la estructura.</div>
+                </div>
+                <select id="set-theme-template" class="select-input">
+                  <option value="grafito">Grafito Minimal (Oscuro)</option>
+                  <option value="papel">Papel Editorial (Claro cálido)</option>
+                  <option value="bosque">Bosque Nocturno (Salvia)</option>
+                  <option value="arquitectonico">Arquitectónico (Pizarra + Cobalto)</option>
+                  <option value="win11">Windows 11</option>
+                  <option value="win7">Windows 7</option>
+                  <option value="win98">Clásico Win98</option>
+                  <option value="terminal">Terminal</option>
+                </select>
+              </div>
+
+              <div class="setting-card setting-row">
+                <div>
+                  <div style="font-weight:600">Pestaña inicial al abrir</div>
+                  <div style="font-size:12px;color:var(--muted)">Sección que se muestra al lanzar la app.</div>
+                </div>
+                <select id="set-default-tab" class="select-input">
+                  <option value="notes">Notas</option>
+                  <option value="graph">Mapas / Grafos</option>
+                  <option value="shortcuts">Rutas y Comandos</option>
+                  <option value="bridge">Puente móvil</option>
+                </select>
+              </div>
+
+              <label class="setting-card setting-row" style="cursor:pointer">
+                <div>
+                  <div style="font-weight:600">Mantener ventana siempre encima</div>
+                  <div style="font-size:12px;color:var(--muted)">Desactivado por defecto para que otras ventanas puedan superponerse.</div>
+                </div>
+                <input id="set-always-on-top" type="checkbox" style="accent-color:var(--accent);width:16px;height:16px" />
+              </label>
+
+              <label class="setting-card setting-row" style="cursor:pointer">
+                <div>
+                  <div style="font-weight:600">Mostrar barra de estado inferior</div>
+                  <div style="font-size:12px;color:var(--muted)">Muestra contadores, avisos y estado de guardado.</div>
+                </div>
+                <input id="set-show-statusbar" type="checkbox" style="accent-color:var(--accent);width:16px;height:16px" />
+              </label>
+
+              <div class="setting-card" style="display:flex;flex-direction:column;gap:10px">
+                <div style="font-weight:600">Secciones visibles en el rail</div>
+                <div style="display:flex;flex-wrap:wrap;gap:16px;font-size:12.5px">
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input id="set-tab-graph" type="checkbox" style="accent-color:var(--accent)" /> Mapas / Grafos</label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input id="set-tab-shortcuts" type="checkbox" style="accent-color:var(--accent)" /> Rutas y Comandos</label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input id="set-tab-bridge" type="checkbox" style="accent-color:var(--accent)" /> Puente móvil</label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Shortcuts -->
+            <div id="set-panel-shortcuts" class="hidden" style="display:flex;flex-direction:column;gap:12px">
+              <div class="setting-card setting-row">
+                <div>
+                  <div style="font-weight:600">Atajo global de Windows</div>
+                  <div style="font-size:12px;color:var(--muted)">Trae Second Brain al frente desde cualquier aplicación.</div>
+                </div>
+                <select id="set-global-hotkey" class="select-input">
+                  <option value="rctrl+rshift">Ctrl Der + Shift Der</option>
+                  <option value="ctrl+alt+n">Ctrl + Alt + N</option>
+                  <option value="ctrl+shift+space">Ctrl + Shift + Espacio</option>
+                  <option value="alt+space">Alt + Espacio</option>
+                  <option value="disabled">Desactivado</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Bridge Config -->
+            <div id="set-panel-bridge" class="hidden" style="display:flex;flex-direction:column;gap:12px">
+              <div class="setting-card" style="display:flex;flex-direction:column;gap:12px">
+                <div class="setting-row">
+                  <div>
+                    <div style="font-weight:600">Servidor Wi-Fi local (HTTP Shortcuts)</div>
+                    <div style="font-size:12px;color:var(--muted)">IP y token ocultos por privacidad hasta que los reveles.</div>
+                  </div>
+                  <div style="display:flex;gap:6px">
+                    <button id="btn-toggle-secrets" type="button" class="btn-secondary">Mostrar datos</button>
+                    <button id="btn-regen-token" type="button" class="btn-secondary">Regenerar token</button>
+                  </div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                  <div style="padding:10px;border-radius:8px;background:var(--bg);border:1px solid var(--border)">
+                    <div style="font-size:11.5px;color:var(--muted);margin-bottom:4px">URL local</div>
+                    <div id="secret-ip" class="mono" style="word-break:break-all;user-select:text">http://•••.•••.•••.•••/send</div>
+                  </div>
+                  <div style="padding:10px;border-radius:8px;background:var(--bg);border:1px solid var(--border)">
+                    <div style="font-size:11.5px;color:var(--muted);margin-bottom:4px">X-Bridge-Token</div>
+                    <div id="secret-token" class="mono" style="word-break:break-all;user-select:text">••••••••••••••••</div>
+                  </div>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:12.5px">
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input id="cfg-http-enabled" type="checkbox" style="accent-color:var(--accent)" /> Wi-Fi activo</label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input id="cfg-auto-copy" type="checkbox" style="accent-color:var(--accent)" /> Copiar texto recibido al portapapeles</label>
+                  <label style="display:flex;align-items:center;gap:6px">Puerto: <input id="cfg-http-port" type="number" class="text-input" style="width:90px;height:28px" value="47891" /></label>
+                </div>
+              </div>
+
+              <div class="setting-card" style="display:flex;flex-direction:column;gap:10px">
+                <div style="font-weight:600">Bot privado de Telegram (cifrado con Windows DPAPI)</div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                  <input id="cfg-tg-token" type="password" class="text-input" placeholder="Bot Token (dejar vacío para conservar actual)" />
+                  <input id="cfg-tg-userid" type="number" class="text-input" placeholder="Tu User ID permitido" />
+                </div>
+                <div>
+                  <button id="btn-save-bridge" type="button" class="btn-primary">Guardar configuración del Puente</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Data & Export -->
+            <div id="set-panel-data" class="hidden" style="display:flex;flex-direction:column;gap:12px">
+              <div class="setting-card setting-row">
+                <div>
+                  <div style="font-weight:600">Base de datos local</div>
+                  <div id="meta-db-path" class="mono" style="color:var(--muted);margin-top:3px">%APPDATA%\SecondBrain\notes.db</div>
+                </div>
+                <button id="btn-export-md" type="button" class="btn-secondary">Exportar notas a .md</button>
+              </div>
+              <div class="setting-card setting-row">
+                <div>
+                  <div style="font-weight:600">Restablecer ajustes</div>
+                  <div style="font-size:12px;color:var(--muted)">Restaura las preferencias visuales y atajos (nunca borra tus notas).</div>
+                </div>
+                <button id="btn-reset-settings" type="button" class="btn-secondary">Restablecer</button>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
+
+      <!-- Quiet Thin Bottom Status Bar -->
+      <footer id="status-bar" class="status-bar">
+        <div id="status-left">Listo</div>
+        <div style="display:flex;align-items:center;gap:12px">
+          <span id="toast-msg" class="toast-pill hidden"></span>
+          <span id="status-hotkey">Ctrl+K paleta · Esc ocultar</span>
+          <span class="status-ok">● Listo</span>
+        </div>
+      </footer>
     </div>
+  </div>
 
-    <!-- VIEW 2: SHORTCUTS / RUTAS Y COMANDOS -->
-    <div class="shortcuts-view hidden" id="shortcutsView">
-      <div class="shortcuts-header">
-        <input
-          type="text"
-          id="shortcutSearch"
-          placeholder="Filtrar rutas, comandos o categorías..."
-          autocomplete="off"
-          spellcheck="false"
-        />
+  <!-- Native Popovers -->
+  <div id="tag-popover" popover></div>
+  <div id="sort-popover" popover>
+    <button data-sort="recent" class="pop-item">Más recientes</button>
+    <button data-sort="alpha" class="pop-item">Título A–Z</button>
+    <button data-sort="links" class="pop-item">Más conectadas</button>
+  </div>
+
+  <!-- Native Modal Dialog: Command Palette (Ctrl+K) -->
+  <dialog id="cmd-dialog" class="app-dialog cmd-wide" closedby="any" aria-labelledby="cmd-title">
+    <div style="padding:10px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px">
+      <h2 id="cmd-title" class="sr-only">Paleta rápida</h2>
+      <input id="cmd-input" type="text" class="text-input" style="flex:1;border:0;background:transparent;height:28px" placeholder="Buscar nota o #tag... (↑ ↓ Enter)" />
+      <button type="button" data-close-dlg="cmd-dialog" class="kbd-btn">Esc</button>
+    </div>
+    <div class="cmd-grid">
+      <div id="cmd-results" class="cmd-list"></div>
+      <div id="cmd-preview" class="cmd-preview"></div>
+    </div>
+  </dialog>
+
+  <!-- Native Modal Dialog: New Route / Command -->
+  <dialog id="route-dialog" class="app-dialog" closedby="any" aria-labelledby="route-dlg-title">
+    <form id="route-form" class="dlg-body">
+      <div class="dlg-head">
+        <h2 id="route-dlg-title">Nueva ruta o comando</h2>
+        <button type="button" data-close-dlg="route-dialog" class="btn-ghost">✕</button>
       </div>
-
-      <form class="shortcut-form" id="shortcutForm">
-        <input type="text" id="scName" placeholder="Nombre" required />
-        <select id="scKind">
-          <option value="path">Ruta / Carpeta</option>
-          <option value="command">Comando (PowerShell)</option>
-          <option value="url">URL</option>
+      <div class="dlg-field">
+        <label for="rf-name">Nombre</label>
+        <input id="rf-name" required type="text" class="text-input" placeholder="Ej. Proyecto Aiko" />
+      </div>
+      <div class="dlg-field">
+        <label for="rf-type">Tipo</label>
+        <select id="rf-type" class="select-input">
+          <option value="path">Carpeta o archivo local</option>
+          <option value="command">Comando PowerShell</option>
+          <option value="url">Enlace web (URL)</option>
         </select>
-        <input type="text" id="scTarget" placeholder="C:\ruta\o\comando o https://..." required />
-        <input type="text" id="scCategory" placeholder="Categoría" />
-        <button type="submit" class="win98-btn bold">Agregar</button>
-      </form>
-
-      <div class="shortcuts-list" id="shortcutsList"></div>
-    </div>
-
-    <!-- VIEW 3: PUENTE PC <-> CELULAR -->
-    <div class="bridge-view hidden" id="bridgeView">
-      <div class="bridge-topbar">
-        <div class="bridge-status-group">
-          <span class="bridge-pill" id="bridgeWifiStatus">Wi-Fi: ...</span>
-          <span class="bridge-pill" id="bridgeTgStatus">Telegram: sin configurar</span>
-        </div>
-        <div class="bridge-top-actions">
-          <button class="win98-btn" id="btnBridgeInbox" title="Abrir carpeta inbox/">Carpeta Inbox</button>
-          <button class="win98-btn" id="btnBridgeConfig" title="Mostrar u ocultar configuración">Config</button>
-        </div>
       </div>
-
-      <div class="bridge-config hidden" id="bridgeConfigPanel">
-        <div class="bridge-config-section">
-          <div class="bridge-config-title">Modo Casa (HTTP local Wi-Fi — Android HTTP Shortcuts)</div>
-          <div class="bridge-config-row">
-            <label>Endpoint POST</label>
-            <input type="password" id="cfgHttpUrl" readonly />
-            <button class="win98-btn" id="btnToggleUrl" type="button">Ver</button>
-            <button class="win98-btn" id="btnCopyUrl" type="button">Copiar</button>
-          </div>
-          <div class="bridge-config-row">
-            <label>Header X-Bridge-Token</label>
-            <input type="password" id="cfgHttpToken" readonly />
-            <button class="win98-btn" id="btnToggleToken" type="button">Ver</button>
-            <button class="win98-btn" id="btnCopyToken" type="button">Copiar</button>
-            <button class="win98-btn" id="btnRegenToken" type="button" title="Generar nuevo token (invalida el anterior)">Regenerar</button>
-          </div>
-          <div class="bridge-config-inline">
-            <label><input type="checkbox" id="cfgHttpEnabled" checked /> Activo en Wi-Fi</label>
-            <label>Puerto <input type="number" id="cfgHttpPort" min="1024" max="65535" value="8765" class="port-input" /></label>
-            <label><input type="checkbox" id="cfgAutoCopy" checked /> Copiar texto al portapapeles automático</label>
-          </div>
-        </div>
-
-        <div class="bridge-config-section">
-          <div class="bridge-config-title">Modo Fuera de Casa (Bot privado de Telegram — cifrado con Windows DPAPI)</div>
-          <div class="bridge-config-row">
-            <label>Bot Token</label>
-            <input type="password" id="cfgTgToken" placeholder="Pega el token de @BotFather (vacío = mantener actual)" autocomplete="off" />
-          </div>
-          <div class="bridge-config-row">
-            <label>Tu User ID</label>
-            <input type="text" id="cfgTgUserId" placeholder="Ej: 123456789 (obtenlo con @userinfobot)" autocomplete="off" />
-            <button class="win98-btn bold" id="btnSaveBridgeCfg" type="button">Guardar</button>
-            <button class="win98-btn" id="btnClearTg" type="button" title="Borrar configuración de Telegram">Quitar TG</button>
-          </div>
-        </div>
+      <div class="dlg-field">
+        <label for="rf-target">Ruta / Comando / URL</label>
+        <input id="rf-target" required type="text" class="text-input mono" placeholder="C:\Proyectos\Aiko  o  wails build -s" />
       </div>
-
-      <div class="bridge-list" id="bridgeList"></div>
-
-      <form class="bridge-send-form" id="bridgeSendForm">
-        <input
-          type="text"
-          id="bridgeSendInput"
-          placeholder="Escribir mensaje para enviar a tu celular (vía Telegram)..."
-          autocomplete="off"
-        />
-        <button type="submit" class="win98-btn bold">Enviar al celular</button>
-      </form>
-    </div>
-
-    <!-- Classic Windows 98 Sunken Status Bar -->
-    <footer class="statusbar" id="statusBar">
-      <div class="status-cell" id="noteStats">0 palabras</div>
-      <div class="status-cell" id="shortcutsStats">0 accesos</div>
-      <div class="status-cell grow" id="hotkeyPill">Ctrl Der + Shift Der · Esc ocultar · Ctrl+N nueva</div>
-      <div class="status-cell right" id="saveStatus">Listo</div>
-    </footer>
-  </div>
-
-  <!-- Windows 98 Settings Modal -->
-  <div class="modal-backdrop hidden" id="settingsModal">
-    <div class="modal-card settings-modal-card" role="dialog" aria-modal="true">
-      <div class="modal-titlebar">Ajustes de Second Brain</div>
-      <div class="settings-body">
-        <div class="settings-section">
-          <div class="settings-section-title">Vistas y Estilo</div>
-          <div class="settings-row">
-            <label for="setThemeTemplate">Template / Estilo</label>
-            <select id="setThemeTemplate">
-              <option value="win98">Windows 98 Clásico</option>
-              <option value="win7">Windows 7 Aero</option>
-              <option value="win11">Windows 11 Fluent</option>
-              <option value="terminal">Terminal Retro CRT</option>
-            </select>
-          </div>
-          <div class="settings-row">
-            <label for="setDefaultTab">Pestaña inicial</label>
-            <select id="setDefaultTab">
-              <option value="notes">Notas</option>
-              <option value="shortcuts">Rutas y Comandos</option>
-              <option value="bridge">Puente</option>
-            </select>
-          </div>
-          <div class="settings-checks">
-            <label><input type="checkbox" id="setTabShortcuts" /> Mostrar Rutas y Comandos</label>
-            <label><input type="checkbox" id="setTabBridge" /> Mostrar Puente</label>
-            <label><input type="checkbox" id="setStartSidebarHidden" /> Iniciar con lista oculta</label>
-            <label><input type="checkbox" id="setShowStatusBar" /> Mostrar barra de estado</label>
-            <label><input type="checkbox" id="setAlwaysOnTop" /> Mantener siempre encima</label>
-          </div>
-        </div>
-
-        <div class="settings-section">
-          <div class="settings-section-title">Botones visibles (desmarca los que no uses)</div>
-          <div class="settings-checks">
-            <label><input type="checkbox" id="setBtnSidebar" /> Lista</label>
-            <label><input type="checkbox" id="setBtnTheme" /> Nocturno</label>
-            <label><input type="checkbox" id="setBtnExport" /> Exportar .md</label>
-            <label><input type="checkbox" id="setBtnUndo" /> Deshacer</label>
-            <label><input type="checkbox" id="setBtnPin" /> Fijar</label>
-            <label><input type="checkbox" id="setBtnPreview" /> Vista</label>
-            <label><input type="checkbox" id="setBtnCopy" /> Copiar</label>
-            <label><input type="checkbox" id="setBtnDelete" /> Borrar</label>
-          </div>
-        </div>
-
-        <div class="settings-section">
-          <div class="settings-section-title">Atajos y Comandos (haz clic y presiona la combinación, o Quitar)</div>
-          <div class="settings-row">
-            <label for="setGlobalHotkey">Atajo global (Windows)</label>
-            <select id="setGlobalHotkey">
-              <option value="rctrl+rshift">Ctrl Der + Shift Der</option>
-              <option value="alt+space">Alt + Espacio</option>
-              <option value="ctrl+alt+n">Ctrl + Alt + N</option>
-              <option value="ctrl+shift+space">Ctrl + Shift + Espacio</option>
-              <option value="disabled">Desactivado (solo bandeja)</option>
-            </select>
-          </div>
-          <div class="keybindings-grid" id="keybindingsGrid"></div>
-        </div>
+      <div class="dlg-field">
+        <label for="rf-category">Categoría (opcional)</label>
+        <input id="rf-category" type="text" class="text-input" placeholder="general, dev, personal..." />
       </div>
-      <div class="modal-actions settings-actions">
-        <button class="win98-btn" id="btnSettingsReset" type="button">Restaurar</button>
-        <div class="settings-actions-right">
-          <button class="win98-btn bold" id="btnSettingsSave" type="button">Guardar</button>
-          <button class="win98-btn" id="btnSettingsCancel" type="button">Cancelar</button>
-        </div>
+      <div class="dlg-foot">
+        <button type="button" data-close-dlg="route-dialog" class="btn-secondary">Cancelar</button>
+        <button type="submit" class="btn-primary">Guardar ruta</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Native Modal Dialog: New Graph Tab -->
+  <dialog id="graph-dialog" class="app-dialog" closedby="any" aria-labelledby="graph-dlg-title">
+    <form id="graph-form" class="dlg-body">
+      <div class="dlg-head">
+        <h2 id="graph-dlg-title">Nuevo mapa / grafo</h2>
+        <button type="button" data-close-dlg="graph-dialog" class="btn-ghost">✕</button>
+      </div>
+      <div class="dlg-field">
+        <label for="gf-name">Nombre de la pestaña</label>
+        <input id="gf-name" required type="text" class="text-input" placeholder="Ej. Aiko, SGAM, Estudio..." />
+      </div>
+      <div class="dlg-field">
+        <label for="gf-tags">Etiquetas incluidas (separadas por espacio)</label>
+        <input id="gf-tags" required type="text" class="text-input mono" placeholder="Ej. #aikoideas #todo" />
+      </div>
+      <div class="dlg-foot">
+        <button type="button" data-close-dlg="graph-dialog" class="btn-secondary">Cancelar</button>
+        <button type="submit" class="btn-primary">Crear grafo</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Native Modal Dialog: Confirm Delete Note -->
+  <dialog id="delete-dialog" class="app-dialog" closedby="any" aria-labelledby="del-dlg-title">
+    <div class="dlg-body">
+      <div class="dlg-head">
+        <h2 id="del-dlg-title">¿Borrar esta nota?</h2>
+        <button type="button" data-close-dlg="delete-dialog" class="btn-ghost">✕</button>
+      </div>
+      <p id="del-dlg-msg" style="margin:0;font-size:13px;color:var(--muted);line-height:1.5">Esta acción eliminará la nota de forma permanente.</p>
+      <div class="dlg-foot">
+        <button type="button" data-close-dlg="delete-dialog" class="btn-secondary">Cancelar</button>
+        <button id="confirm-delete-btn" type="button" class="btn-danger">Borrar nota</button>
       </div>
     </div>
-  </div>
+  </dialog>
 
-  <!-- Windows 98 Dialog Modal -->
-  <div class="modal-backdrop hidden" id="confirmModal">
-    <div class="modal-card" role="dialog" aria-modal="true">
-      <div class="modal-titlebar" id="confirmTitle">Confirmar</div>
-      <div class="modal-body" id="confirmMessage">¿Seguro que quieres eliminar este elemento?</div>
-      <div class="modal-actions">
-        <button class="win98-btn bold" id="btnConfirmOk">Aceptar</button>
-        <button class="win98-btn" id="btnConfirmCancel">Cancelar</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="toast" id="toast"></div>
-  <script src="app.js"></script>
+  <script src="static/app.js"></script>
 </body>
 </html>

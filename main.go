@@ -23,13 +23,13 @@ func main() {
 
 	err = wails.Run(&options.App{
 		Title:            app.WindowTitle,
-		Width:            920,
-		Height:           600,
-		MinWidth:         680,
-		MinHeight:        440,
+		Width:            1040,
+		Height:           660,
+		MinWidth:         720,
+		MinHeight:        480,
 		Frameless:        true,
 		AlwaysOnTop:      false,
-		BackgroundColour: &options.RGBA{R: 192, G: 192, B: 192, A: 255},
+		BackgroundColour: &options.RGBA{R: 17, G: 18, B: 20, A: 255},
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
