@@ -1,12 +1,19 @@
 {
   "$schema": "https://wails.io/schemas/config.v2.json",
-  "name": "SecondBrain",
-  "outputfilename": "SecondBrain",
+  "name": "Velt",
+  "outputfilename": "Velt",
   "frontend:install": "",
   "frontend:build": "",
   "frontend:dev:watcher": "",
   "frontend:dev:serverUrl": "",
   "author": {
-    "name": "SecondBrain"
+    "name": "Thkiri"
+  },
+  "info": {
+    "companyName": "Thkiri",
+    "productName": "Velt",
+    "productVersion": "1.0.0",
+    "copyright": "MIT License",
+    "comments": "Notas rápidas, grafos de conexiones, lanzador de rutas y puente móvil para Windows."
   }
 }

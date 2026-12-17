@@ -438,7 +438,7 @@
     } else {
       views.settings.classList.remove('hidden');
       renderSettings();
-      statusLeft.textContent = 'Ajustes guardados en %APPDATA%\\SecondBrain';
+      statusLeft.textContent = 'Ajustes guardados en %APPDATA%\\Velt';
     }
   }
 
@@ -1055,7 +1055,7 @@
     document.getElementById('set-tab-shortcuts').checked = !s.tabs || s.tabs.shortcuts !== false;
     document.getElementById('set-tab-bridge').checked = !s.tabs || s.tabs.bridge !== false;
     document.getElementById('set-global-hotkey').value = s.global_hotkey || 'rctrl+rshift';
-    document.getElementById('meta-db-path').textContent = state.meta.db_path || '%APPDATA%\\SecondBrain\\notes.db';
+    document.getElementById('meta-db-path').textContent = state.meta.db_path || '%APPDATA%\\Velt\\notes.db';
 
     if (state.bridge && state.bridge.config) {
       const cfg = state.bridge.config;

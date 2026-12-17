@@ -1,128 +1,130 @@
-# Second Brain
+<p align="center">
+  <img src="build/appicon.png" alt="Velt" width="96" height="96" />
+</p>
 
-[![CI](https://github.com/Thkiri/notas/actions/workflows/ci.yml/badge.svg)](https://github.com/Thkiri/notas/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-7c6af7.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6.svg)](#descarga-rápida)
-[![Built with Wails](https://img.shields.io/badge/Built%20with-Go%201.26%2B%20%2B%20Wails%20v2-00ADD8.svg)](https://wails.io)
+<h1 align="center">Velt</h1>
 
-Herramienta personal para Windows con múltiples estilos intercambiables (**Windows 98 Clásico**, **Windows 7 Aero**, **Windows 11 Fluent** y **Terminal CRT**, cada uno con modo **Nocturno**): bloc de notas rápido, lanzador de rutas/comandos y puente PC ↔ celular compilado en un único `.exe` nativo con **Go 1.26+**, **Wails v2 (WebView2)** y **SQLite (`FTS5`)**.
+<p align="center">
+  Notas rápidas, grafos de conexiones, lanzador de rutas/comandos y puente móvil en un solo ejecutable liviano para Windows (~50 MB de RAM).
+</p>
 
-> **Nota**: Herramienta personal creada con asistencia de IA para uso diario (ideas rápidas, notas de pruebas, snippets, accesos frecuentes y envío de archivos/texto desde el celular). Se comparte *as-is* bajo licencia MIT, sin garantía ni compromiso de soporte.
+<p align="center">
+  <a href="https://github.com/Thkiri/notas/releases/latest"><strong>Descargar Velt.exe (Último Release)</strong></a>
+  ·
+  <a href="#características">Características</a>
+  ·
+  <a href="#compilar-desde-código">Compilar</a>
+  ·
+  <a href="#seguridad-y-privacidad">Seguridad</a>
+</p>
+
+---
+
+## Qué es Velt
+
+**Velt** es una utilidad de escritorio local-first escrita en **Go + Wails v2 (WebView2) + SQLite (`FTS5`)**, pensada para aparecer en un instante desde cualquier aplicación con un atajo global, anotar o buscar información sin fricción, conectar ideas en mapas visuales y volver a tu trabajo con `Esc`.
+
+Sin Electron, sin cuentas obligatorias, sin suscripciones y sin depender de la nube.
+
+---
+
+## Descarga rápida (Windows 10 / 11)
+
+1. Descarga `Velt.exe` desde [**Releases**](https://github.com/Thkiri/notas/releases/latest).
+2. *(Opcional)* Verifica el hash SHA-256 con el archivo `SHA256SUMS.txt` del mismo release.
+3. Ejecútalo directamente: no requiere instalador. Al abrirse queda disponible en los **iconos ocultos (bandeja de Windows)** y responde al atajo global `Ctrl Der + Shift Der` (configurable en Ajustes).
+
+> Todos tus datos (`notes.db`, `settings.json`, `bridge.json`, `inbox/` y `exports_md/`) se guardan de forma persistente en `%APPDATA%\Velt`. Si actualizas desde una versión anterior (*Second Brain*), Velt migra automáticamente tus datos existentes sin borrar nada.
 
 ---
 
 ## Características
 
-- **Instantáneo y siempre en segundo plano**:
-  - Ventana liviana sin bordes (~50 MB de RAM), sin consola negra y con ícono nativo en la **bandeja del sistema de Windows (iconos ocultos)** con menú contextual (`Mostrar`, `Ocultar`, `Salir`).
-  - **Enfoque inteligente**: sube al primer plano al abrirla o llamarla con el atajo global y luego actúa como una ventana normal (otras apps pueden superponerse sin estorbar; incluye opción *"Mantener siempre encima"* en Ajustes).
-- **Templates visuales intercambiables (`frontend/dist/templates/`)**:
-  - **Windows 98 Clásico** (`win98`), **Windows 7 Aero** (`win7`), **Windows 11 Fluent** (`win11`) y **Terminal Retro CRT** (`terminal`), con vista previa en tiempo real y soporte para modo **Nocturno**.
-- **Ajustes personalizables (`settings.json`)**:
-  - Oculta pestañas (`Rutas`, `Puente`), barra de estado o botones que no uses.
-  - Personaliza o desactiva el atajo global de Windows y cualquier atajo interno.
-- **Notas rápidas (`Ctrl + 1`) con SQLite + FTS5**:
-  - Guardado automático con cola serializada por nota (sin pérdida de borradores al buscar o cambiar de etiqueta).
-  - Búsqueda de texto completo instantánea (`FTS5`) y extracción automática de `#tags`.
-  - Vista previa Markdown con checkboxes interactivos, fijado de notas, botón **Deshacer** por nota y confirmación antes de borrar.
-  - Exportación en un clic a archivos `.md` con frontmatter YAML en `%APPDATA%\SecondBrain\exports_md\`.
-- **Rutas y Comandos (`Ctrl + 2`)**:
-  - Guarda carpetas, archivos, comandos de PowerShell o URLs por categoría en la tabla `shortcuts` de `notes.db`.
-  - Ejecución nativa en Windows con controles de seguridad integrados.
-- **Puente PC ↔ Celular (`Ctrl + 3`)**:
-  - **Modo Casa (HTTP local Wi-Fi)**: servidor HTTP en Go siempre activo en segundo plano (`POST /send` con header `X-Bridge-Token`, límite 50 MB) pensado para compartir directo desde el menú nativo de Android usando **HTTP Shortcuts**, sin abrir navegador ni Modo Desarrollador. La IP local y el token permanecen ocultos por defecto en pantalla.
-  - **Modo Fuera de Casa (Bot privado de Telegram)**: escucha por *long polling* (sin abrir puertos en el router) restringido estrictamente a tu `user_id`. Soporta mensajes de texto, fotos, documentos y `/nota ...` para crear notas directo en Second Brain, además de enviar texto desde la PC a tu Telegram.
-  - **Integración directa**: copia automática de texto al portapapeles de Windows, archivos guardados en `inbox/` y botón `+ Nota` para convertir cualquier elemento recibido en nota.
+### Notas (3 modos intercambiables)
+- **Hub:** captura rápida en 1 línea (`Enter`), filtros (`Todas`, `Fijadas`, `Con enlaces`, `Sin etiqueta`), menús `# Etiquetas` y `Orden`, vista Grilla/Lista compacta y **paginación (12 notas por página)** con `content-visibility: auto` para escalar a cientos de notas manteniendo la RAM plana.
+- **Foco (Editor directo):** siempre editable al abrir cualquier nota, barra de formato en 1 clic (`H2`, `B`, `I`, `☑ Tarea`, `• Lista`, `</> Código`), etiquetas editables en vivo, botón `Deshacer`, enlaces `[[otra nota]]` y diálogo de confirmación antes de borrar.
+- **Flujo diario:** vista cronológica con filtros por rango de fecha (`Hoy`, `7 días`, `30 días`), estado, orden y etiquetas.
+- **Paleta rápida (`Ctrl+K`):** búsqueda instantánea `FTS5` con navegación por teclado y vista previa en vivo.
+
+### Mapas / Grafos multi-pestaña
+- Conecta automáticamente notas que comparten `#tags` o enlaces `[[...]]` en un `<canvas>` nativo sin librerías pesadas.
+- **Pestañas por proyecto:** además del grafo `General`, puedes crear pestañas propias (por ejemplo `Aiko`, `SGAM`, `Estudio`) filtradas por `#etiquetas` y guardadas en `settings.json`.
+- Hitbox adaptativo para seleccionar nodos con facilidad, arrastre suave, zoom y panel de vista previa con salto directo al editor.
+
+### Rutas y Comandos
+- Guarda carpetas locales, archivos, comandos PowerShell y URLs frecuentes.
+- **Doble clic** para abrir o ejecutar, con filtros por tipo y confirmación nativa de Windows antes de lanzar comandos o archivos ejecutables.
+
+### Puente PC ↔ Celular
+- **En casa (Wi-Fi local):** servidor HTTP embebido (`POST /send`, token `X-Bridge-Token`, límite 50 MB) compatible con *HTTP Shortcuts* en Android sin necesidad de Modo Desarrollador.
+- **Fuera de casa (4G/5G):** integración opcional con un Bot privado de Telegram (*long polling* restringido a tu `user_id`); los mensajes `/nota ...` crean notas automáticamente y puedes enviar mensajes de vuelta al teléfono.
+- IP y token ocultos por defecto en la interfaz; credenciales cifradas en disco con **Windows DPAPI**.
+
+### Personalización y Temas
+- **8 paletas listas en `frontend/dist/themes/`:** *Grafito Minimal*, *Papel Editorial*, *Bosque Nocturno*, *Arquitectónico*, *Windows 11*, *Windows 7*, *Clásico Win98* y *Terminal*.
+- Configurable desde **Ajustes (⚙️)**: vista inicial, pestaña inicial, atajo global, `AlwaysOnTop`, secciones visibles en el rail y exportación de todas tus notas a `.md`.
 
 ---
 
-## Atajos de teclado (predeterminados y personalizables en Ajustes)
+## Atajos predeterminados
 
 | Atajo | Acción |
 | --- | --- |
-| `Ctrl Derecho + Shift Derecho` | Traer al frente / ocultar la ventana desde cualquier aplicación |
-| `Esc` | Ocultar ventana rápidamente (guardado automático) |
-| `Ctrl + 1` / `Ctrl + 2` / `Ctrl + 3` | Cambiar entre **Notas**, **Rutas y Comandos** y **Puente** |
-| `Ctrl + \` | Mostrar / ocultar la barra lateral de notas |
+| `Ctrl Der + Shift Der` | Mostrar / ocultar Velt desde cualquier ventana (configurable) |
+| `Ctrl + K` | Abrir paleta de búsqueda rápida |
 | `Ctrl + N` | Crear nueva nota |
-| `Ctrl + K` | Enfocar buscador |
-| `Ctrl + M` | Alternar vista previa Markdown |
+| `Ctrl + 1 / 2 / 3 / 4` | Cambiar entre Notas, Mapas, Rutas y Puente |
+| `Esc` | Volver desde el editor al Hub, o ocultar la ventana a la bandeja |
 
 ---
 
-## Estructura del proyecto
+## Arquitectura del proyecto
 
 ```text
-├── main.go                       # Entry point de Wails + embed de frontend/dist
+.
+├── main.go                       # Entrada Wails v2 + embed de frontend/dist
 ├── internal/
-│   ├── app/                      # API expuesta al frontend (Notas, Rutas, Puente y Ajustes)
-│   ├── bridge/                   # Servidor HTTP local, Bot de Telegram y config DPAPI
-│   ├── db/                       # SQLite + FTS5 (notes, shortcuts, bridge_items)
-│   └── platform/                 # Win32 nativo (hotkey, ShellExecuteW, tray, DPAPI, clipboard)
-├── tests/                        # Pruebas unitarias (DB, seguridad de App, Ajustes, DPAPI y Puente)
+│   ├── app/                      # Backend expuesto a Wails y persistencia de settings.json
+│   ├── db/                       # SQLite (modernc.org/sqlite) + FTS5 + exportación .md
+│   ├── bridge/                   # Servidor HTTP local Wi-Fi, Telegram polling y cifrado DPAPI
+│   └── platform/                 # Win32: atajo global, enfoque inteligente, bandeja y portapapeles
 ├── frontend/dist/
-│   ├── index.html / app.js / styles.css
-│   └── templates/
-│       ├── win98/theme.css       # Windows 98 Clásico
-│       ├── win7/theme.css        # Windows 7 Aero
-│       ├── win11/theme.css       # Windows 11 Fluent
-│       └── terminal/theme.css    # Terminal Retro CRT
-└── .github/workflows/            # CI y publicación automática de Releases
+│   ├── index.html
+│   ├── static/                   # styles.css y app.js (sin frameworks ni dependencias externas)
+│   └── themes/                   # 8 hojas CSS planas intercambiables en vivo
+├── build/                        # Icono oficial (appicon.png / windows/icon.ico) y manifiesto
+└── tests/                        # Pruebas unitarias de BD, seguridad, DPAPI y Puente HTTP
 ```
+
+---
+
+## Compilar desde código
+
+### Requisitos
+- **Windows 10 / 11** (con WebView2 Runtime, incluido por defecto en Windows moderno)
+- **Go 1.26+**
+- **Wails CLI v2** (`go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2`)
+
+### Tests y compilación
+```powershell
+node --check frontend/dist/static/app.js
+go vet ./...
+go test -v ./...
+wails build -s -trimpath
+```
+
+El ejecutable queda en `build\bin\Velt.exe`.
 
 ---
 
 ## Seguridad y privacidad
 
-- **100% local por defecto**: los datos persistentes viven en `%APPDATA%\SecondBrain` (`notes.db`, `settings.json`, `bridge.json`, `inbox/` y `exports_md/`), a salvo al actualizar o recompilar el ejecutable.
-- **Secretos cifrados con Windows DPAPI**: el token del puente Wi-Fi y el token del bot de Telegram se guardan cifrados con `CryptProtectData` atados a tu usuario de Windows (nunca en texto plano).
-- **Puente endurecido y privado**: IP local y token ocultos por defecto en la UI, validación de `X-Bridge-Token` en tiempo constante (`subtle.ConstantTimeCompare`), sanitización de nombres de archivo contra *path traversal* en `inbox/`, y lista blanca estricta por `user_id` en Telegram. Al aceptar el aviso de Windows Firewall la primera vez, permite únicamente **Redes privadas**.
-- **Sin `cmd /C` para abrir rutas/URLs**: utiliza `ShellExecuteW` nativo de Windows (`shell32.dll`), evitando inyección de metacaracteres (`&`, `|`, `^`).
-- **Límite de confianza WebView ↔ Go**: `RunShortcut(id)` resuelve accesos estrictamente por ID desde SQLite, valida URLs con `net/url` (`http`/`https` + host obligatorio), abre directorios directo y exige un **diálogo nativo de confirmación de Windows** (`No` por defecto) antes de abrir archivos o ejecutar comandos en PowerShell.
-- **Compilación limpia**: los binarios de Release se compilan con `-trimpath` y se publican junto con su suma `SHA256SUMS.txt`.
-
----
-
-## Descarga rápida
-
-- **Descarga directa (última versión)**: [SecondBrain.exe](https://github.com/Thkiri/notas/releases/latest/download/SecondBrain.exe)
-- **Todos los Releases y checksums**: [Releases](https://github.com/Thkiri/notas/releases)
-
-Coloca `SecondBrain.exe` en cualquier carpeta (guardará tus datos y ajustes en `%APPDATA%\SecondBrain`).
-
-> **Aviso sobre Windows SmartScreen**: al ser un ejecutable personal sin certificado comercial de firma digital, Windows Defender puede mostrar la pantalla *"Windows protegió su PC"*. Puedes hacer clic en **Más información → Ejecutar de todas formas**, o compilar el `.exe` tú mismo desde el código fuente.
-
----
-
-## Compilar desde el código fuente
-
-Requisitos en Windows:
-- **Go 1.26+** (definido en `go.mod`)
-- **Wails CLI v2** (`go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2`)
-- **Edge WebView2 Runtime** (incluido por defecto en Windows 10/11)
-
-```powershell
-# Ejecutar análisis estático y pruebas unitarias
-go vet ./...
-go test -v -cover ./...
-
-# Compilar el ejecutable de producción
-wails build -s -trimpath
-```
-
-El binario queda en `build\bin\SecondBrain.exe`.
-
-### Publicar una nueva versión (GitHub Releases automático)
-
-```powershell
-git tag -a v0.3.0 -m "Release v0.3.0"
-git push origin v0.3.0
-```
-
-El workflow `.github/workflows/release.yml` corre las pruebas, compila `SecondBrain.exe` en `windows-latest`, genera `SHA256SUMS.txt` y publica el Release automáticamente.
+- **100% local por defecto:** tus notas nunca salen de tu equipo salvo que configures explícitamente tu propio bot privado de Telegram.
+- **Secretos cifrados en reposo:** el token del Puente y el token de Telegram se cifran con Windows DPAPI (`CryptProtectData`).
+- **Protección contra ejecución accidental:** toda eliminación en la interfaz pide confirmación explícita, y las rutas/comandos que ejecutan scripts o PowerShell requieren aprobación en un diálogo nativo del sistema operativo.
 
 ---
 
 ## Licencia
 
-Distribuido bajo la licencia **MIT**. Consulta el archivo [LICENSE](LICENSE) para más detalles.
+Distribuido bajo licencia **MIT**. Consulta [LICENSE](LICENSE) para más detalles.

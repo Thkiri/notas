@@ -29,7 +29,7 @@ jobs:
       - name: Verify frontend syntax and Go tests
         shell: pwsh
         run: |
-          node --check frontend/dist/app.js
+          node --check frontend/dist/static/app.js
           go vet ./...
           go test -v ./...
 
@@ -44,13 +44,13 @@ jobs:
       - name: Generate SHA-256 checksum
         shell: pwsh
         run: |
-          $hash = (Get-FileHash -Path "build/bin/SecondBrain.exe" -Algorithm SHA256).Hash.ToLower()
-          "$hash  SecondBrain.exe" | Out-File -FilePath "build/bin/SHA256SUMS.txt" -Encoding ascii
+          $hash = (Get-FileHash -Path "build/bin/Velt.exe" -Algorithm SHA256).Hash.ToLower()
+          "$hash  Velt.exe" | Out-File -FilePath "build/bin/SHA256SUMS.txt" -Encoding ascii
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
           files: |
-            build/bin/SecondBrain.exe
+            build/bin/Velt.exe
             build/bin/SHA256SUMS.txt

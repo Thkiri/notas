@@ -17,7 +17,7 @@ import (
 	"secondbrain/internal/platform"
 )
 
-const WindowTitle = "Second Brain"
+const WindowTitle = "Velt"
 
 type App struct {
 	ctx           context.Context
@@ -44,21 +44,27 @@ func resolveDataDir() string {
 	if err != nil || cfgDir == "" {
 		return exeDir
 	}
-	dataDir := filepath.Join(cfgDir, "SecondBrain")
+	dataDir := filepath.Join(cfgDir, "Velt")
 	if err := os.MkdirAll(dataDir, 0o755); err != nil {
 		return exeDir
 	}
-	// One-time migration: if dataDir has no notes.db yet but exeDir does, copy existing files over.
+	// One-time migration: if Velt has no notes.db yet, copy existing data from SecondBrain or legacy exeDir.
 	targetDB := filepath.Join(dataDir, "notes.db")
-	legacyDB := filepath.Join(exeDir, "notes.db")
 	if _, err := os.Stat(targetDB); os.IsNotExist(err) {
-		if _, err := os.Stat(legacyDB); err == nil {
-			for _, name := range []string{"notes.db", "settings.json", "bridge.json"} {
-				src := filepath.Join(exeDir, name)
-				dst := filepath.Join(dataDir, name)
-				if raw, readErr := os.ReadFile(src); readErr == nil {
-					_ = os.WriteFile(dst, raw, 0o600)
+		legacyCandidates := []string{
+			filepath.Join(cfgDir, "SecondBrain"),
+			exeDir,
+		}
+		for _, srcDir := range legacyCandidates {
+			if _, statErr := os.Stat(filepath.Join(srcDir, "notes.db")); statErr == nil {
+				for _, name := range []string{"notes.db", "settings.json", "bridge.json"} {
+					src := filepath.Join(srcDir, name)
+					dst := filepath.Join(dataDir, name)
+					if raw, readErr := os.ReadFile(src); readErr == nil {
+						_ = os.WriteFile(dst, raw, 0o600)
+					}
 				}
+				break
 			}
 		}
 	}
@@ -149,7 +155,7 @@ func (a *App) Startup(ctx context.Context) {
 		a.ToggleWindow()
 	})
 	a.tray = platform.StartTray(
-		fmt.Sprintf("Second Brain (%s)", platform.HotkeyPresetLabel(preset)),
+		fmt.Sprintf("Velt (%s)", platform.HotkeyPresetLabel(preset)),
 		platform.TrayCallbacks{
 			OnToggle: func() { a.ToggleWindow() },
 			OnShow:   func() { a.ShowWindow() },

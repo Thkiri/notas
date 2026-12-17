@@ -26,7 +26,7 @@ jobs:
 
       - name: Check frontend JavaScript syntax
         shell: pwsh
-        run: node --check frontend/dist/app.js
+        run: node --check frontend/dist/static/app.js
 
       - name: Run go vet
         shell: pwsh
