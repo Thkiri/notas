@@ -1,0 +1,30 @@
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --sidebar: #18202b;
+  --surface: #eff2f5;
+  --card: #f8fafc;
+  --card-hover: #eef2f7;
+  --border: #dbe2ea;
+  --text: #14181f;
+  --muted: #5f6b7a;
+  --accent: #2554c7;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(37, 84, 199, 0.12);
+  --link: #2554c7;
+  --success: #15803d;
+  --danger: #dc2626;
+  --code-bg: #f1f5f9;
+  --radius: 10px;
+}
+.rail {
+  color: #cbd5e1;
+}
+.rail .rail-btn {
+  color: #94a3b8;
+}
+.rail .rail-btn:hover,
+.rail .rail-btn[data-active="true"] {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+}

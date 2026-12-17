@@ -1,0 +1,19 @@
+:root {
+  color-scheme: light;
+  --bg: #d4d0c8;
+  --sidebar: #c0c0c0;
+  --surface: #c0c0c0;
+  --card: #f0f0f0;
+  --card-hover: #ffffff;
+  --border: #808080;
+  --text: #111111;
+  --muted: #4a4a4a;
+  --accent: #000080;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(0, 0, 128, 0.14);
+  --link: #000080;
+  --success: #006400;
+  --danger: #990000;
+  --code-bg: #e8e6e0;
+  --radius: 2px;
+}
