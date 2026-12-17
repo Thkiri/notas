@@ -38,9 +38,13 @@ const (
 
 	idiApplication = 32512
 
-	menuCmdShow = 1001
-	menuCmdHide = 1002
-	menuCmdQuit = 1003
+	menuCmdShow         = 1001
+	menuCmdNewNote      = 1002
+	menuCmdOpenInbox    = 1003
+	menuCmdBackupNow    = 1004
+	menuCmdHide         = 1005
+	menuCmdQuit         = 1006
+	menuCmdShortcutBase = 2000
 )
 
 var (
@@ -115,11 +119,21 @@ type notifyIconDataW struct {
 	hBalloonIcon     uintptr
 }
 
+type TrayShortcutItem struct {
+	ID   int64
+	Name string
+}
+
 type TrayCallbacks struct {
-	OnToggle func()
-	OnShow   func()
-	OnHide   func()
-	OnQuit   func()
+	OnToggle      func()
+	OnShow        func()
+	OnNewNote     func()
+	OnOpenInbox   func()
+	OnBackupNow   func()
+	OnHide        func()
+	OnQuit        func()
+	GetShortcuts  func() []TrayShortcutItem
+	OnRunShortcut func(id int64)
 }
 
 type TrayIcon struct {
@@ -139,7 +153,7 @@ var (
 	trayRegistryMu sync.RWMutex
 	trayRegistry   = map[uintptr]*TrayIcon{}
 	trayClassOnce  sync.Once
-	trayClassName  = "SecondBrainTrayWindowClass"
+	trayClassName  = "VeltTrayWindowClass"
 	trayWndProcCB  = syscall.NewCallback(trayWndProc)
 )
 
@@ -181,7 +195,7 @@ func (t *TrayIcon) run() {
 		t.taskbarCreatedId = uint32(id)
 	}
 
-	titlePtr, _ := syscall.UTF16PtrFromString("SecondBrainTray")
+	titlePtr, _ := syscall.UTF16PtrFromString("VeltTray")
 	hwnd, _, _ := procCreateWindowExW.Call(
 		0,
 		uintptr(unsafe.Pointer(classNamePtr)),
@@ -294,9 +308,31 @@ func (t *TrayIcon) showContextMenu(hwnd uintptr) {
 	}
 	defer procDestroyMenu.Call(hMenu)
 
-	appendMenuItem(hMenu, mfString, menuCmdShow, "Mostrar Second Brain")
-	appendMenuItem(hMenu, mfString, menuCmdHide, "Ocultar")
+	appendMenuItem(hMenu, mfString, menuCmdShow, "Mostrar Velt")
+	appendMenuItem(hMenu, mfString, menuCmdNewNote, "Nueva nota rápida")
+	appendMenuItem(hMenu, mfString, menuCmdOpenInbox, "Abrir carpeta Inbox")
+	appendMenuItem(hMenu, mfString, menuCmdBackupNow, "Respaldar notas ahora")
+
+	var shortcuts []TrayShortcutItem
+	if t.callbacks.GetShortcuts != nil {
+		shortcuts = t.callbacks.GetShortcuts()
+		if len(shortcuts) > 5 {
+			shortcuts = shortcuts[:5]
+		}
+	}
+	if len(shortcuts) > 0 {
+		appendMenuItem(hMenu, mfSeparator, 0, "")
+		for i, sc := range shortcuts {
+			label := sc.Name
+			if len(label) > 36 {
+				label = label[:33] + "..."
+			}
+			appendMenuItem(hMenu, mfString, uintptr(menuCmdShortcutBase+i), "▶ "+label)
+		}
+	}
+
 	appendMenuItem(hMenu, mfSeparator, 0, "")
+	appendMenuItem(hMenu, mfString, menuCmdHide, "Ocultar ventana")
 	appendMenuItem(hMenu, mfString, menuCmdQuit, "Salir")
 	procSetMenuDefaultItem.Call(hMenu, menuCmdShow, 0)
 
@@ -315,10 +351,30 @@ func (t *TrayIcon) showContextMenu(hwnd uintptr) {
 	)
 	procPostMessageW.Call(hwnd, wmNull, 0, 0)
 
+	if cmd >= menuCmdShortcutBase && int(cmd-menuCmdShortcutBase) < len(shortcuts) {
+		scID := shortcuts[int(cmd-menuCmdShortcutBase)].ID
+		if t.callbacks.OnRunShortcut != nil {
+			go t.callbacks.OnRunShortcut(scID)
+		}
+		return
+	}
+
 	switch cmd {
 	case menuCmdShow:
 		if t.callbacks.OnShow != nil {
 			go t.callbacks.OnShow()
+		}
+	case menuCmdNewNote:
+		if t.callbacks.OnNewNote != nil {
+			go t.callbacks.OnNewNote()
+		}
+	case menuCmdOpenInbox:
+		if t.callbacks.OnOpenInbox != nil {
+			go t.callbacks.OnOpenInbox()
+		}
+	case menuCmdBackupNow:
+		if t.callbacks.OnBackupNow != nil {
+			go t.callbacks.OnBackupNow()
 		}
 	case menuCmdHide:
 		if t.callbacks.OnHide != nil {

@@ -15,6 +15,8 @@
   ·
   <a href="#compilar-desde-código">Compilar</a>
   ·
+  <a href="#guías-de-configuración">Guías</a>
+  ·
   <a href="#seguridad-y-privacidad">Seguridad</a>
 </p>
 
@@ -41,8 +43,8 @@ Sin Electron, sin cuentas obligatorias, sin suscripciones y sin depender de la n
 ## Características
 
 ### Notas (3 modos intercambiables)
-- **Hub:** captura rápida en 1 línea (`Enter`), filtros (`Todas`, `Fijadas`, `Con enlaces`, `Sin etiqueta`), menús `# Etiquetas` y `Orden`, vista Grilla/Lista compacta y **paginación (12 notas por página)** con `content-visibility: auto` para escalar a cientos de notas manteniendo la RAM plana.
-- **Foco (Editor directo):** siempre editable al abrir cualquier nota, barra de formato en 1 clic (`H2`, `B`, `I`, `☑ Tarea`, `• Lista`, `</> Código`), etiquetas editables en vivo, botón `Deshacer`, enlaces `[[otra nota]]` y diálogo de confirmación antes de borrar.
+- **Hub:** captura rápida con **título y cuerpo** (`Ctrl+Enter` para guardar, botón `+ Tarea`), **plantillas rápidas** desde `+ Nueva nota ▾` (*Idea*, *Checklist*, *Bitácora*, *Proyecto*), filtros (`Todas`, `Fijadas`, `Con enlaces`, `Sin etiqueta`, **Papelera de 30 días**), menús `# Etiquetas` y `Orden`, vista Grilla/Lista compacta y **paginación (12 notas por página)** con `content-visibility: auto` para escalar a cientos de notas manteniendo la RAM plana.
+- **Foco (Editor directo):** siempre editable al abrir cualquier nota, barra de formato en 1 clic (`H2`, `B`, `I`, `☑ Tarea`, `• Lista`, `</> Código`), **autocompletado en vivo de `[[enlaces]]` y `#etiquetas`**, etiquetas editables, botón `Deshacer` y borrado seguro a la Papelera temporal (30 días).
 - **Flujo diario:** vista cronológica con filtros por rango de fecha (`Hoy`, `7 días`, `30 días`), estado, orden y etiquetas.
 - **Paleta rápida (`Ctrl+K`):** búsqueda instantánea `FTS5` con navegación por teclado y vista previa en vivo.
 
@@ -52,7 +54,7 @@ Sin Electron, sin cuentas obligatorias, sin suscripciones y sin depender de la n
 - Hitbox adaptativo para seleccionar nodos con facilidad, arrastre suave, zoom y panel de vista previa con salto directo al editor.
 
 ### Rutas y Comandos
-- Guarda carpetas locales, archivos, comandos PowerShell y URLs frecuentes.
+- Guarda carpetas locales, archivos, comandos PowerShell y URLs frecuentes con **pre-selección y autodetección de tipo** al escribir/pegar.
 - **Doble clic** para abrir o ejecutar, con filtros por tipo y confirmación nativa de Windows antes de lanzar comandos o archivos ejecutables.
 
 ### Puente PC ↔ Celular
@@ -60,9 +62,25 @@ Sin Electron, sin cuentas obligatorias, sin suscripciones y sin depender de la n
 - **Fuera de casa (4G/5G):** integración opcional con un Bot privado de Telegram (*long polling* restringido a tu `user_id`); los mensajes `/nota ...` crean notas automáticamente y puedes enviar mensajes de vuelta al teléfono.
 - IP y token ocultos por defecto en la interfaz; credenciales cifradas en disco con **Windows DPAPI**.
 
+### Lector `.md` / Docs (solo lectura)
+- Abre cualquier archivo `.md` o `.txt` desde el explorador de Windows (como tus guías en `docs/` o cualquier `README.md`) y visualízalo formateado dentro de Velt en modo **solo lectura**, sin riesgo de alterar el archivo original.
+- Guarda tus archivos abiertos en una lista de acceso rápido, permite recargar desde disco, abrir la carpeta contenedora o copiar el contenido como nota editable en 1 clic.
+
+### Automatización, Bandeja y Respaldos
+- **Inicio automático con Windows:** activable desde *Ajustes → General* (arranca oculto en la bandeja del sistema con `--minimized` sin interrumpir tu escritorio) e **instancia única** (`SingleInstanceLock`) para evitar ventanas duplicadas.
+- **Menú útil en la bandeja de Windows:** clic derecho en el icono para abrir Velt, crear una **Nueva nota rápida**, abrir la **Carpeta Inbox**, lanzar **Respaldar notas ahora** o ejecutar tus **rutas/comandos guardados**.
+- **Respaldo automático programable (Local o Google Drive):** exporta tus notas a `.md` (y copia opcional de `notes.db`) hacia cualquier carpeta local o de Google Drive cada *N horas*, *1 vez al día*, *cada 2 o 5 días*, *semanal* o *mensual*.
+
 ### Personalización y Temas
 - **8 paletas listas en `frontend/dist/themes/`:** *Grafito Minimal*, *Papel Editorial*, *Bosque Nocturno*, *Arquitectónico*, *Windows 11*, *Windows 7*, *Clásico Win98* y *Terminal*.
-- Configurable desde **Ajustes (⚙️)**: vista inicial, pestaña inicial, atajo global, `AlwaysOnTop`, secciones visibles en el rail y exportación de todas tus notas a `.md`.
+- Configurable desde **Ajustes (⚙️)**: vista inicial, pestaña inicial, atajo global, inicio con Windows, `AlwaysOnTop`, secciones visibles en el rail y programación de respaldos.
+
+---
+
+## Guías de configuración
+
+- [Respaldos automáticos a carpeta local o Google Drive (y lectura offline con Markor)](docs/respaldos-y-drive.md)
+- [Cómo crear y conectar tu Bot privado de Telegram](docs/bot-telegram.md)
 
 ---
 
@@ -73,7 +91,7 @@ Sin Electron, sin cuentas obligatorias, sin suscripciones y sin depender de la n
 | `Ctrl Der + Shift Der` | Mostrar / ocultar Velt desde cualquier ventana (configurable) |
 | `Ctrl + K` | Abrir paleta de búsqueda rápida |
 | `Ctrl + N` | Crear nueva nota |
-| `Ctrl + 1 / 2 / 3 / 4` | Cambiar entre Notas, Mapas, Rutas y Puente |
+| `Ctrl + 1 / 2 / 3 / 4 / 5` | Cambiar entre Notas, Mapas, Rutas, Puente y Lector `.md` |
 | `Esc` | Volver desde el editor al Hub, o ocultar la ventana a la bandeja |
 
 ---
@@ -93,7 +111,8 @@ Sin Electron, sin cuentas obligatorias, sin suscripciones y sin depender de la n
 │   ├── static/                   # styles.css y app.js (sin frameworks ni dependencias externas)
 │   └── themes/                   # 8 hojas CSS planas intercambiables en vivo
 ├── build/                        # Icono oficial (appicon.png / windows/icon.ico) y manifiesto
-└── tests/                        # Pruebas unitarias de BD, seguridad, DPAPI y Puente HTTP
+├── docs/                         # Guías de configuración (respaldos/Drive y bot de Telegram)
+└── tests/                        # Pruebas unitarias de BD, respaldos, seguridad, DPAPI y Puente HTTP
 ```
 
 ---

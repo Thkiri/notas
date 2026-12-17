@@ -24,6 +24,9 @@
         <button id="rail-bridge" class="rail-btn" data-active="false" title="Puente móvil (Ctrl+4)" aria-label="Puente móvil">
           <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path stroke-linecap="round" d="M11 17h2"/></svg>
         </button>
+        <button id="rail-reader" class="rail-btn" data-active="false" title="Lector .md / Docs (Ctrl+5)" aria-label="Lector solo lectura">
+          <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v17H6.5A2.5 2.5 0 0 0 4 22V5.5Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M20 5.5A2.5 2.5 0 0 0 17.5 3H12v17h5.5a2.5 2.5 0 0 1 2.5 2V5.5Z"/></svg>
+        </button>
       </div>
 
       <div class="rail-group">
@@ -57,9 +60,12 @@
             <button data-mode="focus" class="seg-btn" data-active="false">Foco</button>
             <button data-mode="stream" class="seg-btn" data-active="false">Flujo</button>
           </div>
-          <button id="btn-primary-action" class="btn-primary">
-            <span id="primary-action-label">+ Nueva nota</span>
-          </button>
+          <div class="primary-split">
+            <button id="btn-primary-action" class="btn-primary">
+              <span id="primary-action-label">+ Nueva nota</span>
+            </button>
+            <button id="btn-template-popover" popovertarget="template-popover" class="btn-primary btn-split-caret" title="Plantillas rápidas de nota" aria-label="Plantillas rápidas">▾</button>
+          </div>
           <div class="win-controls">
             <button id="win-hide" class="win-btn" title="Ocultar a bandeja (Esc)">—</button>
             <button id="win-close" class="win-btn" title="Ocultar ventana">✕</button>
@@ -72,9 +78,12 @@
         <section id="view-hub" class="scroll-view">
           <div class="container-lg">
             <form id="hub-quick-form" class="quick-capture">
-              <input id="hub-quick-input" type="text" placeholder="Anotar una idea rápida... (usa #tags o [[enlaces]] y presiona Enter)" />
-              <button type="button" id="hub-quick-check" class="btn-ghost">+ Tarea</button>
-              <button type="submit" class="btn-secondary">Guardar ↵</button>
+              <div class="quick-capture-top">
+                <input id="hub-quick-title" type="text" placeholder="Título de la nota (opcional)..." />
+                <button type="button" id="hub-quick-check" class="btn-ghost">+ Tarea</button>
+                <button type="submit" class="btn-secondary" title="Guardar nota (Ctrl+Enter)">Guardar ↵</button>
+              </div>
+              <textarea id="hub-quick-body" rows="2" placeholder="Cuerpo de la idea... usa #tags o [[enlaces]] (Ctrl+Enter para guardar)"></textarea>
             </form>
 
             <div class="filter-strip">
@@ -83,8 +92,10 @@
                 <button data-hub-filter="pinned" class="tab-underline" data-active="false">Fijadas</button>
                 <button data-hub-filter="linked" class="tab-underline" data-active="false">Con enlaces</button>
                 <button data-hub-filter="untagged" class="tab-underline" data-active="false">Sin etiqueta</button>
+                <button data-hub-filter="trash" class="tab-underline" data-active="false"><span id="hub-trash-tab-label">Papelera</span></button>
               </div>
               <div class="filter-actions">
+                <button id="btn-empty-trash" class="btn-ghost hidden" style="color:var(--danger)">Vaciar papelera</button>
                 <button id="btn-tag-popover" popovertarget="tag-popover" class="btn-secondary"><span id="tag-filter-label"># Etiquetas</span> ▾</button>
                 <button id="btn-sort-popover" popovertarget="sort-popover" class="btn-secondary"><span id="sort-filter-label">Recientes</span> ▾</button>
                 <button id="btn-clear-filters" class="btn-ghost hidden" style="color:var(--link)">Limpiar</button>
@@ -269,6 +280,36 @@
           </form>
         </section>
 
+        <!-- 6.5 LECTOR SOLO LECTURA (.md / .txt) -->
+        <section id="view-reader" class="reader-view hidden">
+          <div class="reader-toolbar">
+            <div id="reader-docs-strip" class="reader-docs-strip"></div>
+            <div id="reader-actions" class="reader-actions hidden">
+              <span class="header-badge" title="El archivo original en disco no se modifica">Solo lectura</span>
+              <button id="reader-reload" class="btn-ghost" title="Recargar archivo desde disco">Recargar</button>
+              <button id="reader-open-folder" class="btn-ghost" title="Abrir carpeta contenedora">Carpeta</button>
+              <button id="reader-to-note" class="btn-secondary" title="Copiar contenido como una nueva nota editable">Copiar a nota</button>
+              <button id="reader-remove" class="btn-ghost" style="color:var(--danger)" title="Quitar de la lista (no borra el archivo)">Quitar</button>
+            </div>
+          </div>
+          <div id="reader-body-scroll" class="scroll-view">
+            <div id="reader-empty" class="container-md">
+              <div class="empty-state" style="padding:48px 24px">
+                <div style="font-size:15px;font-weight:600;color:var(--text);margin-bottom:8px">Lector Markdown y texto (solo lectura)</div>
+                <p style="margin:0 0 16px;color:var(--muted);line-height:1.55">Abre cualquier archivo <code>.md</code> o <code>.txt</code> desde tu computador (como guías en <code>docs/</code> o <code>README.md</code>) para leerlo cómodamente sin riesgo de modificarlo.</p>
+                <button id="reader-open-empty" class="btn-primary">+ Abrir archivo .md / .txt</button>
+              </div>
+            </div>
+            <article id="reader-article" class="container-md reader-article hidden">
+              <div class="reader-file-meta">
+                <div id="reader-doc-name" class="reader-doc-name"></div>
+                <div id="reader-doc-path" class="mono" style="color:var(--muted);font-size:11.5px;word-break:break-all;user-select:text"></div>
+              </div>
+              <div id="reader-rendered" class="reader-markdown"></div>
+            </article>
+          </div>
+        </section>
+
         <!-- 7. AJUSTES DEL SISTEMA -->
         <section id="view-settings" class="scroll-view hidden">
           <div class="container-md">
@@ -327,6 +368,14 @@
 
               <label class="setting-card setting-row" style="cursor:pointer">
                 <div>
+                  <div style="font-weight:600">Iniciar con Windows (en segundo plano)</div>
+                  <div style="font-size:12px;color:var(--muted)">Arranca Velt oculto en la bandeja del sistema al encender tu PC.</div>
+                </div>
+                <input id="set-start-with-windows" type="checkbox" style="accent-color:var(--accent);width:16px;height:16px" />
+              </label>
+
+              <label class="setting-card setting-row" style="cursor:pointer">
+                <div>
                   <div style="font-weight:600">Mantener ventana siempre encima</div>
                   <div style="font-size:12px;color:var(--muted)">Desactivado por defecto para que otras ventanas puedan superponerse.</div>
                 </div>
@@ -347,6 +396,7 @@
                   <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input id="set-tab-graph" type="checkbox" style="accent-color:var(--accent)" /> Mapas / Grafos</label>
                   <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input id="set-tab-shortcuts" type="checkbox" style="accent-color:var(--accent)" /> Rutas y Comandos</label>
                   <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input id="set-tab-bridge" type="checkbox" style="accent-color:var(--accent)" /> Puente móvil</label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input id="set-tab-reader" type="checkbox" style="accent-color:var(--accent)" /> Lector .md</label>
                 </div>
               </div>
             </div>
@@ -412,6 +462,57 @@
 
             <!-- Data & Export -->
             <div id="set-panel-data" class="hidden" style="display:flex;flex-direction:column;gap:12px">
+              <div class="setting-card" style="display:flex;flex-direction:column;gap:12px">
+                <div class="setting-row">
+                  <div>
+                    <div style="font-weight:600">Respaldo automático programable (Local o Google Drive)</div>
+                    <div style="font-size:12px;color:var(--muted)">Exporta tus notas a archivos .md (y opcionalmente notes.db) en la carpeta que elijas.</div>
+                  </div>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12.5px">
+                    <input id="bk-enabled" type="checkbox" style="accent-color:var(--accent);width:16px;height:16px" /> Activo
+                  </label>
+                </div>
+
+                <div style="display:flex;gap:8px;align-items:center">
+                  <input id="bk-target-dir" type="text" class="text-input mono" style="flex:1" placeholder="Ej. G:\Mi unidad\Velt-Respaldo  o  C:\Respaldos\Velt" />
+                  <button id="btn-choose-bk-dir" type="button" class="btn-secondary">Elegir carpeta...</button>
+                  <button id="btn-open-bk-dir" type="button" class="btn-ghost">Abrir</button>
+                </div>
+
+                <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+                  <label style="display:flex;align-items:center;gap:8px;font-size:12.5px">
+                    Frecuencia:
+                    <select id="bk-schedule" class="select-input">
+                      <option value="off">Desactivado</option>
+                      <option value="custom_hours">Cada N horas</option>
+                      <option value="daily">1 vez al día</option>
+                      <option value="every_2d">Cada 2 días</option>
+                      <option value="every_5d">Cada 5 días</option>
+                      <option value="weekly">1 vez a la semana</option>
+                      <option value="monthly">1 vez al mes</option>
+                    </select>
+                  </label>
+
+                  <label id="bk-custom-hours-wrap" class="hidden" style="display:flex;align-items:center;gap:6px;font-size:12.5px">
+                    Cada
+                    <input id="bk-custom-hours" type="number" min="1" max="720" class="text-input" style="width:72px;height:28px" value="6" />
+                    horas
+                  </label>
+
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12.5px">
+                    <input id="bk-include-db" type="checkbox" style="accent-color:var(--accent)" /> Incluir copia de notes.db
+                  </label>
+                </div>
+
+                <div class="setting-row" style="padding-top:8px;border-top:1px solid var(--border)">
+                  <div id="bk-last-status" style="font-size:12px;color:var(--muted)">Último respaldo: nunca</div>
+                  <div style="display:flex;gap:8px">
+                    <button id="btn-save-backup" type="button" class="btn-secondary">Guardar programación</button>
+                    <button id="btn-run-backup" type="button" class="btn-primary">Respaldar ahora</button>
+                  </div>
+                </div>
+              </div>
+
               <div class="setting-card setting-row">
                 <div>
                   <div style="font-weight:600">Base de datos local</div>
@@ -450,6 +551,16 @@
     <button data-sort="alpha" class="pop-item">Título A–Z</button>
     <button data-sort="links" class="pop-item">Más conectadas</button>
   </div>
+  <div id="template-popover" popover>
+    <button data-tpl="blank" class="pop-item"><span>Nota en blanco</span><span style="color:var(--muted)">Ctrl+N</span></button>
+    <button data-tpl="idea" class="pop-item"><span>Idea rápida</span><span style="color:var(--muted)">#idea</span></button>
+    <button data-tpl="checklist" class="pop-item"><span>Checklist / Tareas</span><span style="color:var(--muted)">#todo</span></button>
+    <button data-tpl="log" class="pop-item"><span>Bitácora diaria</span><span style="color:var(--muted)">#bitacora</span></button>
+    <button data-tpl="project" class="pop-item"><span>Proyecto / Aiko</span><span style="color:var(--muted)">#aiko</span></button>
+  </div>
+
+  <!-- Floating Editor Autocomplete ([[links]] & #tags) -->
+  <div id="editor-autocomplete" class="editor-ac hidden" role="listbox"></div>
 
   <!-- Native Modal Dialog: Command Palette (Ctrl+K) -->
   <dialog id="cmd-dialog" class="app-dialog cmd-wide" closedby="any" aria-labelledby="cmd-title">

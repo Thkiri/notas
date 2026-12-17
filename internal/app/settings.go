@@ -16,23 +16,52 @@ type GraphTabConfig struct {
 	BuiltIn bool     `json:"built_in,omitempty"`
 }
 
+type SavedDoc struct {
+	Path    string `json:"path"`
+	Name    string `json:"name"`
+	AddedAt string `json:"added_at"`
+}
+
+type BackupConfig struct {
+	Enabled        bool   `json:"enabled"`
+	TargetDir      string `json:"target_dir"`
+	Schedule       string `json:"schedule"` // off | custom_hours | daily | every_2d | every_5d | weekly | monthly
+	CustomHours    int    `json:"custom_hours"`
+	IncludeDBCopy  bool   `json:"include_db_copy"`
+	LastBackupAt   string `json:"last_backup_at,omitempty"`
+	LastBackupNote string `json:"last_backup_note,omitempty"`
+}
+
 type UserSettings struct {
 	GlobalHotkey       string            `json:"global_hotkey"`
 	ThemeTemplate      string            `json:"theme_template"`
 	DefaultTab         string            `json:"default_tab"`
 	NotesViewMode      string            `json:"notes_view_mode"`
 	AlwaysOnTop        bool              `json:"always_on_top"`
+	StartWithWindows   bool              `json:"start_with_windows"`
 	StartSidebarHidden bool              `json:"start_sidebar_hidden"`
 	ShowStatusBar      bool              `json:"show_status_bar"`
 	Tabs               map[string]bool   `json:"tabs"`
 	Buttons            map[string]bool   `json:"buttons"`
 	Keybindings        map[string]string `json:"keybindings"`
 	GraphTabs          []GraphTabConfig  `json:"graph_tabs"`
+	Backup             BackupConfig      `json:"backup"`
+	SavedDocs          []SavedDoc        `json:"saved_docs"`
 }
 
 func DefaultGraphTabs() []GraphTabConfig {
 	return []GraphTabConfig{
 		{ID: "general", Name: "General", Tags: []string{}, BuiltIn: true},
+	}
+}
+
+func DefaultBackupConfig() BackupConfig {
+	return BackupConfig{
+		Enabled:       false,
+		TargetDir:     "",
+		Schedule:      "daily",
+		CustomHours:   6,
+		IncludeDBCopy: true,
 	}
 }
 
@@ -43,12 +72,14 @@ func DefaultSettings() UserSettings {
 		DefaultTab:         "notes",
 		NotesViewMode:      "hub",
 		AlwaysOnTop:        false,
+		StartWithWindows:   true,
 		StartSidebarHidden: false,
 		ShowStatusBar:      true,
 		Tabs: map[string]bool{
 			"graph":     true,
 			"shortcuts": true,
 			"bridge":    true,
+			"reader":    true,
 		},
 		Buttons: map[string]bool{
 			"sidebar": true,
@@ -72,6 +103,8 @@ func DefaultSettings() UserSettings {
 			"tab_bridge":     "Ctrl+4",
 		},
 		GraphTabs: DefaultGraphTabs(),
+		Backup:    DefaultBackupConfig(),
+		SavedDocs: []SavedDoc{},
 	}
 }
 
@@ -125,6 +158,50 @@ func normalizeGraphTabs(in []GraphTabConfig) []GraphTabConfig {
 	return out
 }
 
+func normalizeBackupConfig(in BackupConfig) BackupConfig {
+	out := in
+	out.TargetDir = strings.TrimSpace(in.TargetDir)
+	switch strings.ToLower(strings.TrimSpace(in.Schedule)) {
+	case "off", "custom_hours", "daily", "every_2d", "every_5d", "weekly", "monthly":
+		out.Schedule = strings.ToLower(strings.TrimSpace(in.Schedule))
+	default:
+		out.Schedule = "daily"
+	}
+	if out.CustomHours < 1 {
+		out.CustomHours = 6
+	}
+	if out.CustomHours > 720 {
+		out.CustomHours = 720
+	}
+	return out
+}
+
+func normalizeSavedDocs(in []SavedDoc) []SavedDoc {
+	out := make([]SavedDoc, 0, len(in))
+	seen := map[string]bool{}
+	for _, d := range in {
+		p := strings.TrimSpace(d.Path)
+		if p == "" {
+			continue
+		}
+		key := strings.ToLower(filepath.Clean(p))
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		name := strings.TrimSpace(d.Name)
+		if name == "" {
+			name = filepath.Base(p)
+		}
+		out = append(out, SavedDoc{
+			Path:    filepath.Clean(p),
+			Name:    name,
+			AddedAt: strings.TrimSpace(d.AddedAt),
+		})
+	}
+	return out
+}
+
 func NormalizeSettings(in UserSettings) UserSettings {
 	def := DefaultSettings()
 	out := UserSettings{
@@ -133,12 +210,15 @@ func NormalizeSettings(in UserSettings) UserSettings {
 		DefaultTab:         strings.ToLower(strings.TrimSpace(in.DefaultTab)),
 		NotesViewMode:      normalizeNotesViewMode(in.NotesViewMode),
 		AlwaysOnTop:        in.AlwaysOnTop,
+		StartWithWindows:   in.StartWithWindows,
 		StartSidebarHidden: in.StartSidebarHidden,
 		ShowStatusBar:      in.ShowStatusBar,
 		Tabs:               make(map[string]bool, len(def.Tabs)),
 		Buttons:            make(map[string]bool, len(def.Buttons)),
 		Keybindings:        make(map[string]string, len(def.Keybindings)),
 		GraphTabs:          normalizeGraphTabs(in.GraphTabs),
+		Backup:             normalizeBackupConfig(in.Backup),
+		SavedDocs:          normalizeSavedDocs(in.SavedDocs),
 	}
 
 	for k, v := range def.Tabs {
@@ -195,6 +275,15 @@ func LoadSettings(path string) UserSettings {
 	var parsed UserSettings
 	if err := json.Unmarshal(raw, &parsed); err != nil {
 		return DefaultSettings()
+	}
+	var rawMap map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &rawMap); err == nil {
+		if _, ok := rawMap["start_with_windows"]; !ok {
+			parsed.StartWithWindows = true
+		}
+		if _, ok := rawMap["backup"]; !ok {
+			parsed.Backup = DefaultBackupConfig()
+		}
 	}
 	return NormalizeSettings(parsed)
 }

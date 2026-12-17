@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"secondbrain/internal/app"
 	"secondbrain/internal/db"
@@ -194,5 +195,134 @@ func TestAppMethodsAndSecurityValidation(t *testing.T) {
 	reset, err := application.ResetSettings()
 	if err != nil || reset.GlobalHotkey != "rctrl+rshift" || !reset.Buttons["export"] || reset.Keybindings["new_note"] != "Ctrl+N" {
 		t.Fatalf("ResetSettings failed: %+v (err=%v)", reset, err)
+	}
+}
+
+func TestProgrammableBackup(t *testing.T) {
+	dir := t.TempDir()
+	notesDB, err := db.OpenNotesDB(filepath.Join(dir, "notes.db"))
+	if err != nil {
+		t.Fatalf("OpenNotesDB failed: %v", err)
+	}
+	defer notesDB.Close()
+
+	application := app.NewAppForTest(notesDB, filepath.Join(dir, "exports"), nil, nil, nil)
+	if _, err := application.CreateNote("# Nota de prueba\n\nContenido para respaldo #backup"); err != nil {
+		t.Fatalf("CreateNote failed: %v", err)
+	}
+
+	// Schedule interval calculations
+	cases := []struct {
+		cfg  app.BackupConfig
+		want time.Duration
+	}{
+		{app.BackupConfig{Enabled: false, Schedule: "daily"}, 0},
+		{app.BackupConfig{Enabled: true, Schedule: "off"}, 0},
+		{app.BackupConfig{Enabled: true, Schedule: "custom_hours", CustomHours: 4}, 4 * time.Hour},
+		{app.BackupConfig{Enabled: true, Schedule: "daily"}, 24 * time.Hour},
+		{app.BackupConfig{Enabled: true, Schedule: "every_2d"}, 48 * time.Hour},
+		{app.BackupConfig{Enabled: true, Schedule: "every_5d"}, 5 * 24 * time.Hour},
+		{app.BackupConfig{Enabled: true, Schedule: "weekly"}, 7 * 24 * time.Hour},
+		{app.BackupConfig{Enabled: true, Schedule: "monthly"}, 30 * 24 * time.Hour},
+	}
+	for _, tc := range cases {
+		if got := app.BackupIntervalDuration(tc.cfg); got != tc.want {
+			t.Fatalf("BackupIntervalDuration(%+v) = %v, want %v", tc.cfg, got, tc.want)
+		}
+	}
+
+	backupTarget := filepath.Join(dir, "drive_backup")
+	s := application.GetSettings()
+	s.Backup = app.BackupConfig{
+		Enabled:       true,
+		TargetDir:     backupTarget,
+		Schedule:      "every_2d",
+		CustomHours:   6,
+		IncludeDBCopy: true,
+	}
+	saved, err := application.SaveSettings(s)
+	if err != nil {
+		t.Fatalf("SaveSettings backup failed: %v", err)
+	}
+	if !app.ShouldRunScheduledBackup(saved.Backup, time.Now()) {
+		t.Fatalf("expected backup to be due when never run before")
+	}
+
+	res, err := application.RunBackupNow()
+	if err != nil {
+		t.Fatalf("RunBackupNow failed: %v", err)
+	}
+	if res.Count < 1 || !res.DBCopied || res.TargetDir != backupTarget {
+		t.Fatalf("unexpected backup result: %+v", res)
+	}
+	if _, err := os.Stat(filepath.Join(backupTarget, "_db_backup", "notes.db")); err != nil {
+		t.Fatalf("expected notes.db snapshot in backup target: %v", err)
+	}
+
+	after := application.GetSettings()
+	if after.Backup.LastBackupAt == "" {
+		t.Fatalf("expected LastBackupAt to be updated")
+	}
+	if app.ShouldRunScheduledBackup(after.Backup, time.Now().Add(1*time.Hour)) {
+		t.Fatalf("expected backup NOT to be due 1h after running when schedule is every_2d")
+	}
+	if !app.ShouldRunScheduledBackup(after.Backup, time.Now().Add(49*time.Hour)) {
+		t.Fatalf("expected backup to be due 49h after running when schedule is every_2d")
+	}
+}
+
+func TestReadOnlyDocReader(t *testing.T) {
+	dir := t.TempDir()
+	notesDB, err := db.OpenNotesDB(filepath.Join(dir, "notes.db"))
+	if err != nil {
+		t.Fatalf("OpenNotesDB failed: %v", err)
+	}
+	defer notesDB.Close()
+
+	application := app.NewAppForTest(notesDB, filepath.Join(dir, "exports"), nil, nil, nil)
+
+	mdPath := filepath.Join(dir, "guia.md")
+	if err := os.WriteFile(mdPath, []byte("# Guía\n\nTexto de prueba"), 0o600); err != nil {
+		t.Fatalf("write md failed: %v", err)
+	}
+	unregisteredPath := filepath.Join(dir, "secreto.txt")
+	if err := os.WriteFile(unregisteredPath, []byte("no registrado"), 0o600); err != nil {
+		t.Fatalf("write unregistered failed: %v", err)
+	}
+	binPath := filepath.Join(dir, "binario.dat")
+	if err := os.WriteFile(binPath, []byte{0x00, 0x01, 0x02, 0x03}, 0o600); err != nil {
+		t.Fatalf("write binary failed: %v", err)
+	}
+
+	// Security: unregistered paths must be rejected by ReadSavedDoc
+	if _, err := application.ReadSavedDoc(unregisteredPath); err == nil {
+		t.Fatalf("expected ReadSavedDoc to reject unregistered file path")
+	}
+
+	// Binary files must be rejected
+	if _, err := application.AddReadOnlyDoc(binPath); err == nil {
+		t.Fatalf("expected AddReadOnlyDoc to reject binary file")
+	}
+
+	// Valid markdown file can be added and read
+	doc, err := application.AddReadOnlyDoc(mdPath)
+	if err != nil || doc.Name != "guia.md" || doc.Content != "# Guía\n\nTexto de prueba" {
+		t.Fatalf("AddReadOnlyDoc failed: %+v (err=%v)", doc, err)
+	}
+	reRead, err := application.ReadSavedDoc(mdPath)
+	if err != nil || reRead.Content != doc.Content {
+		t.Fatalf("ReadSavedDoc failed: %+v (err=%v)", reRead, err)
+	}
+
+	// Removing from SavedDocs must NOT delete the original file on disk
+	remaining, err := application.RemoveSavedDoc(mdPath)
+	if err != nil || len(remaining) != 0 {
+		t.Fatalf("RemoveSavedDoc failed: %+v (err=%v)", remaining, err)
+	}
+	if _, err := os.Stat(mdPath); err != nil {
+		t.Fatalf("original file should still exist on disk after RemoveSavedDoc: %v", err)
+	}
+	if _, err := application.ReadSavedDoc(mdPath); err == nil {
+		t.Fatalf("expected ReadSavedDoc to fail after removal from list")
 	}
 }

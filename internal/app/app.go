@@ -20,19 +20,22 @@ import (
 const WindowTitle = "Velt"
 
 type App struct {
-	ctx           context.Context
-	db            *db.NotesDB
-	exportDir     string
-	settingsPath  string
-	settings      UserSettings
-	bridgeSvc     *bridge.Service
-	hotkey        *platform.HotkeyListener
-	tray          *platform.TrayIcon
-	mu            sync.Mutex
-	visible       bool
-	openFn        func(target string) error
-	execCommandFn func(command string) error
-	confirmExecFn func(name, command string) (bool, error)
+	ctx              context.Context
+	db               *db.NotesDB
+	exportDir        string
+	settingsPath     string
+	settings         UserSettings
+	bridgeSvc        *bridge.Service
+	hotkey           *platform.HotkeyListener
+	tray             *platform.TrayIcon
+	mu               sync.Mutex
+	visible          bool
+	startMinimized   bool
+	backupStopCh     chan struct{}
+	applyAutoStartFn func(enabled bool) error
+	openFn           func(target string) error
+	execCommandFn    func(command string) error
+	confirmExecFn    func(name, command string) (bool, error)
 }
 
 func resolveDataDir() string {
@@ -80,12 +83,13 @@ func NewApp() (*App, error) {
 	}
 	settingsPath := filepath.Join(baseDir, "settings.json")
 	a := &App{
-		db:           notesDB,
-		exportDir:    filepath.Join(baseDir, "exports_md"),
-		settingsPath: settingsPath,
-		settings:     LoadSettings(settingsPath),
-		visible:      true,
-		openFn:       platform.ShellOpen,
+		db:               notesDB,
+		exportDir:        filepath.Join(baseDir, "exports_md"),
+		settingsPath:     settingsPath,
+		settings:         LoadSettings(settingsPath),
+		visible:          true,
+		applyAutoStartFn: platform.SetAutoStartWindows,
+		openFn:           platform.ShellOpen,
 		execCommandFn: func(command string) error {
 			cmd := exec.Command("powershell.exe", "-NoProfile", "-NoExit", "-Command", command)
 			cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x00000010} // CREATE_NEW_CONSOLE
@@ -144,12 +148,28 @@ func NewAppForTest(
 	}
 }
 
+func (a *App) SetStartMinimized(minimized bool) {
+	a.mu.Lock()
+	a.startMinimized = minimized
+	if minimized {
+		a.visible = false
+	}
+	a.mu.Unlock()
+}
+
 func (a *App) Startup(ctx context.Context) {
 	a.mu.Lock()
 	a.ctx = ctx
 	preset := a.settings.GlobalHotkey
 	alwaysOnTop := a.settings.AlwaysOnTop
+	startWithWindows := a.settings.StartWithWindows
+	minimized := a.startMinimized
+	applyAutoStart := a.applyAutoStartFn
 	a.mu.Unlock()
+
+	if applyAutoStart != nil {
+		_ = applyAutoStart(startWithWindows)
+	}
 	runtime.WindowSetAlwaysOnTop(ctx, alwaysOnTop)
 	a.hotkey = platform.StartHotkeyListener(preset, func() {
 		a.ToggleWindow()
@@ -159,20 +179,50 @@ func (a *App) Startup(ctx context.Context) {
 		platform.TrayCallbacks{
 			OnToggle: func() { a.ToggleWindow() },
 			OnShow:   func() { a.ShowWindow() },
-			OnHide:   func() { a.HideWindow() },
-			OnQuit:   func() { a.QuitApp() },
+			OnNewNote: func() {
+				a.ShowWindow()
+				a.mu.Lock()
+				c := a.ctx
+				a.mu.Unlock()
+				if c != nil {
+					time.Sleep(80 * time.Millisecond)
+					runtime.EventsEmit(c, "tray-new-note")
+				}
+			},
+			OnOpenInbox: func() { _, _ = a.OpenBridgeInbox() },
+			OnBackupNow: func() { _, _ = a.RunBackupNow() },
+			OnHide:      func() { a.HideWindow() },
+			OnQuit:      func() { a.QuitApp() },
+			GetShortcuts: func() []platform.TrayShortcutItem {
+				list, err := a.db.ListShortcuts("")
+				if err != nil {
+					return nil
+				}
+				items := make([]platform.TrayShortcutItem, 0, len(list))
+				for _, sc := range list {
+					items = append(items, platform.TrayShortcutItem{ID: sc.ID, Name: sc.Name})
+				}
+				return items
+			},
+			OnRunShortcut: func(id int64) {
+				_, _ = a.RunShortcut(id)
+			},
 		},
 	)
 	if a.bridgeSvc != nil {
 		a.bridgeSvc.Start()
 	}
-	go func() {
-		time.Sleep(80 * time.Millisecond)
-		platform.FocusWindowByTitle(WindowTitle, alwaysOnTop)
-	}()
+	a.startBackupScheduler()
+	if !minimized {
+		go func() {
+			time.Sleep(80 * time.Millisecond)
+			platform.FocusWindowByTitle(WindowTitle, alwaysOnTop)
+		}()
+	}
 }
 
 func (a *App) Shutdown(ctx context.Context) {
+	a.stopBackupScheduler()
 	if a.bridgeSvc != nil {
 		a.bridgeSvc.Stop()
 	}
@@ -194,6 +244,10 @@ func (a *App) GetState(query, tag string) (db.AppState, error) {
 	if err != nil {
 		return db.AppState{}, err
 	}
+	trashNotes, err := a.db.ListTrashNotes()
+	if err != nil {
+		return db.AppState{}, err
+	}
 	tags, err := a.db.ListTags()
 	if err != nil {
 		return db.AppState{}, err
@@ -202,7 +256,7 @@ func (a *App) GetState(query, tag string) (db.AppState, error) {
 	if err != nil {
 		return db.AppState{}, err
 	}
-	return db.AppState{Notes: notes, Tags: tags, Shortcuts: shortcuts}, nil
+	return db.AppState{Notes: notes, TrashNotes: trashNotes, Tags: tags, Shortcuts: shortcuts}, nil
 }
 
 func (a *App) CreateNote(content string) (*db.Note, error) {
@@ -219,6 +273,18 @@ func (a *App) TogglePin(id int64) (*db.Note, error) {
 
 func (a *App) DeleteNote(id int64) (bool, error) {
 	return a.db.DeleteNote(id)
+}
+
+func (a *App) RestoreNote(id int64) (*db.Note, error) {
+	return a.db.RestoreNote(id)
+}
+
+func (a *App) PermanentDeleteNote(id int64) (bool, error) {
+	return a.db.PermanentDeleteNote(id)
+}
+
+func (a *App) EmptyTrash() (int64, error) {
+	return a.db.EmptyTrash()
 }
 
 // --- Shortcuts CRUD & Execution ---
@@ -330,6 +396,23 @@ func (a *App) GetSettings() UserSettings {
 }
 
 func (a *App) SaveSettings(s UserSettings) (UserSettings, error) {
+	// Preserve last backup metadata and saved docs if not supplied by caller.
+	a.mu.Lock()
+	prevLastAt := a.settings.Backup.LastBackupAt
+	prevLastNote := a.settings.Backup.LastBackupNote
+	prevDocs := a.settings.SavedDocs
+	applyAutoStart := a.applyAutoStartFn
+	a.mu.Unlock()
+	if s.Backup.LastBackupAt == "" {
+		s.Backup.LastBackupAt = prevLastAt
+	}
+	if s.Backup.LastBackupNote == "" {
+		s.Backup.LastBackupNote = prevLastNote
+	}
+	if s.SavedDocs == nil {
+		s.SavedDocs = prevDocs
+	}
+
 	saved, err := SaveSettingsFile(a.settingsPath, s)
 	if err != nil {
 		return UserSettings{}, err
@@ -340,6 +423,11 @@ func (a *App) SaveSettings(s UserSettings) (UserSettings, error) {
 	ctx := a.ctx
 	a.mu.Unlock()
 
+	if applyAutoStart != nil {
+		if autoErr := applyAutoStart(saved.StartWithWindows); autoErr != nil {
+			return saved, autoErr
+		}
+	}
 	if hk != nil {
 		hk.SetPreset(saved.GlobalHotkey)
 	}

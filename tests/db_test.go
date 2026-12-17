@@ -197,3 +197,52 @@ func TestShortcutsCRUD(t *testing.T) {
 		t.Fatalf("DeleteShortcut failed: %v", err)
 	}
 }
+
+func TestTrash30Days(t *testing.T) {
+	dir := t.TempDir()
+	notesDB, err := db.OpenNotesDB(filepath.Join(dir, "trash.db"))
+	if err != nil {
+		t.Fatalf("OpenNotesDB failed: %v", err)
+	}
+	defer notesDB.Close()
+
+	n, err := notesDB.CreateNote("# Nota recuperable\nContenido #temp", true)
+	if err != nil || n == nil {
+		t.Fatalf("CreateNote failed: %v", err)
+	}
+
+	// Soft delete moves note to Trash and hides it from ListNotes
+	if ok, err := notesDB.DeleteNote(n.ID); err != nil || !ok {
+		t.Fatalf("DeleteNote failed: %v", err)
+	}
+	active, _ := notesDB.ListNotes("recuperable", "")
+	if len(active) != 0 {
+		t.Fatalf("expected trashed note excluded from ListNotes, got %d", len(active))
+	}
+	trash, err := notesDB.ListTrashNotes()
+	if err != nil || len(trash) != 1 || trash[0].ID != n.ID {
+		t.Fatalf("expected 1 note in trash, got %+v (err=%v)", trash, err)
+	}
+
+	// RestoreNote brings it back to active notes
+	restored, err := notesDB.RestoreNote(n.ID)
+	if err != nil || restored == nil || restored.DeletedAt != "" {
+		t.Fatalf("RestoreNote failed: %+v (err=%v)", restored, err)
+	}
+	activeAfter, _ := notesDB.ListNotes("recuperable", "")
+	if len(activeAfter) != 1 {
+		t.Fatalf("expected restored note in ListNotes, got %d", len(activeAfter))
+	}
+
+	// PermanentDeleteNote removes it completely
+	if ok, err := notesDB.DeleteNote(n.ID); err != nil || !ok {
+		t.Fatalf("second DeleteNote failed: %v", err)
+	}
+	if ok, err := notesDB.PermanentDeleteNote(n.ID); err != nil || !ok {
+		t.Fatalf("PermanentDeleteNote failed: %v", err)
+	}
+	trashAfter, _ := notesDB.ListTrashNotes()
+	if len(trashAfter) != 0 {
+		t.Fatalf("expected empty trash after PermanentDeleteNote, got %d", len(trashAfter))
+	}
+}

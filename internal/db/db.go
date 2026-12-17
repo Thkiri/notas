@@ -29,6 +29,7 @@ type Note struct {
 	Pinned    bool     `json:"pinned"`
 	CreatedAt string   `json:"created_at"`
 	UpdatedAt string   `json:"updated_at"`
+	DeletedAt string   `json:"deleted_at,omitempty"`
 }
 
 type Shortcut struct {
@@ -46,9 +47,10 @@ type TagCount struct {
 }
 
 type AppState struct {
-	Notes     []Note     `json:"notes"`
-	Tags      []TagCount `json:"tags"`
-	Shortcuts []Shortcut `json:"shortcuts"`
+	Notes      []Note     `json:"notes"`
+	TrashNotes []Note     `json:"trash_notes"`
+	Tags       []TagCount `json:"tags"`
+	Shortcuts  []Shortcut `json:"shortcuts"`
 }
 
 type ExportResult struct {
@@ -157,6 +159,7 @@ func OpenNotesDB(dbPath string) (*NotesDB, error) {
 		_ = db.Close()
 		return nil, err
 	}
+	_, _ = n.PurgeExpiredTrash(30)
 	if err := n.seedIfEmpty(); err != nil {
 		_ = db.Close()
 		return nil, err
@@ -234,7 +237,34 @@ CREATE TRIGGER IF NOT EXISTS notes_au AFTER UPDATE ON notes BEGIN
 END;
 `
 	_, err := n.db.Exec(schema)
-	return err
+	if err != nil {
+		return err
+	}
+	return n.ensureDeletedAtColumn()
+}
+
+func (n *NotesDB) ensureDeletedAtColumn() error {
+	rows, err := n.db.Query("PRAGMA table_info(notes)")
+	if err != nil {
+		return err
+	}
+	hasCol := false
+	for rows.Next() {
+		var cid int
+		var name, ctype string
+		var notnull int
+		var dflt sql.NullString
+		var pk int
+		if err := rows.Scan(&cid, &name, &ctype, &notnull, &dflt, &pk); err == nil && name == "deleted_at" {
+			hasCol = true
+		}
+	}
+	_ = rows.Close()
+	if !hasCol {
+		_, err = n.db.Exec("ALTER TABLE notes ADD COLUMN deleted_at TEXT NOT NULL DEFAULT ''")
+		return err
+	}
+	return nil
 }
 
 func (n *NotesDB) seedIfEmpty() error {
@@ -277,7 +307,7 @@ func scanNote(rows *sql.Rows) (Note, error) {
 	var note Note
 	var tagsJSON string
 	var pinnedInt int
-	if err := rows.Scan(&note.ID, &note.Title, &note.Content, &tagsJSON, &pinnedInt, &note.CreatedAt, &note.UpdatedAt); err != nil {
+	if err := rows.Scan(&note.ID, &note.Title, &note.Content, &tagsJSON, &pinnedInt, &note.CreatedAt, &note.UpdatedAt, &note.DeletedAt); err != nil {
 		return note, err
 	}
 	note.Pinned = pinnedInt != 0
@@ -308,10 +338,10 @@ func (n *NotesDB) ListNotes(query, tag string) ([]Note, error) {
 		if len(tokens) > 0 {
 			ftsExpr := strings.Join(tokens, " AND ")
 			rows, err = n.db.Query(`
-				SELECT n.id, n.title, n.content, n.tags, n.pinned, n.created_at, n.updated_at
+				SELECT n.id, n.title, n.content, n.tags, n.pinned, n.created_at, n.updated_at, n.deleted_at
 				FROM notes n
 				JOIN notes_fts f ON n.id = f.rowid
-				WHERE notes_fts MATCH ?
+				WHERE notes_fts MATCH ? AND n.deleted_at = ''
 				ORDER BY n.pinned DESC, n.updated_at DESC
 			`, ftsExpr)
 		}
@@ -319,8 +349,9 @@ func (n *NotesDB) ListNotes(query, tag string) ([]Note, error) {
 
 	if rows == nil && err == nil {
 		rows, err = n.db.Query(`
-			SELECT id, title, content, tags, pinned, created_at, updated_at
+			SELECT id, title, content, tags, pinned, created_at, updated_at, deleted_at
 			FROM notes
+			WHERE deleted_at = ''
 			ORDER BY pinned DESC, updated_at DESC
 		`)
 	}
@@ -353,7 +384,7 @@ func (n *NotesDB) ListNotes(query, tag string) ([]Note, error) {
 }
 
 func (n *NotesDB) ListTags() ([]TagCount, error) {
-	rows, err := n.db.Query("SELECT tags FROM notes")
+	rows, err := n.db.Query("SELECT tags FROM notes WHERE deleted_at = ''")
 	if err != nil {
 		return nil, err
 	}
@@ -387,7 +418,7 @@ func (n *NotesDB) ListTags() ([]TagCount, error) {
 
 func (n *NotesDB) GetNote(id int64) (*Note, error) {
 	rows, err := n.db.Query(`
-		SELECT id, title, content, tags, pinned, created_at, updated_at
+		SELECT id, title, content, tags, pinned, created_at, updated_at, deleted_at
 		FROM notes WHERE id = ?
 	`, id)
 	if err != nil {
@@ -455,13 +486,78 @@ func (n *NotesDB) TogglePin(id int64) (*Note, error) {
 	return n.GetNote(id)
 }
 
+// DeleteNote moves a note to Trash (soft delete for 30 days).
 func (n *NotesDB) DeleteNote(id int64) (bool, error) {
+	now := utcNowISO()
+	res, err := n.db.Exec("UPDATE notes SET deleted_at = ?, pinned = 0 WHERE id = ? AND deleted_at = ''", now, id)
+	if err != nil {
+		return false, err
+	}
+	affected, err := res.RowsAffected()
+	return affected > 0, err
+}
+
+func (n *NotesDB) ListTrashNotes() ([]Note, error) {
+	rows, err := n.db.Query(`
+		SELECT id, title, content, tags, pinned, created_at, updated_at, deleted_at
+		FROM notes
+		WHERE deleted_at != ''
+		ORDER BY deleted_at DESC
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	notes := make([]Note, 0)
+	for rows.Next() {
+		note, err := scanNote(rows)
+		if err != nil {
+			return nil, err
+		}
+		notes = append(notes, note)
+	}
+	return notes, rows.Err()
+}
+
+func (n *NotesDB) RestoreNote(id int64) (*Note, error) {
+	res, err := n.db.Exec("UPDATE notes SET deleted_at = '' WHERE id = ? AND deleted_at != ''", id)
+	if err != nil {
+		return nil, err
+	}
+	affected, err := res.RowsAffected()
+	if err != nil || affected == 0 {
+		return nil, err
+	}
+	return n.GetNote(id)
+}
+
+func (n *NotesDB) PermanentDeleteNote(id int64) (bool, error) {
 	res, err := n.db.Exec("DELETE FROM notes WHERE id = ?", id)
 	if err != nil {
 		return false, err
 	}
 	affected, err := res.RowsAffected()
 	return affected > 0, err
+}
+
+func (n *NotesDB) EmptyTrash() (int64, error) {
+	res, err := n.db.Exec("DELETE FROM notes WHERE deleted_at != ''")
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+func (n *NotesDB) PurgeExpiredTrash(days int) (int64, error) {
+	if days <= 0 {
+		days = 30
+	}
+	cutoff := time.Now().UTC().AddDate(0, 0, -days).Format(time.RFC3339)
+	res, err := n.db.Exec("DELETE FROM notes WHERE deleted_at != '' AND deleted_at < ?", cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }
 
 // --- Shortcuts (Rutas, Comandos, URLs) ---

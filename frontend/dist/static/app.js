@@ -30,6 +30,7 @@
     cmdIndex: 0,
 
     notes: [],
+    trashNotes: [],
     tags: [],
     shortcuts: [],
     bridge: null,
@@ -40,12 +41,16 @@
       default_tab: 'notes',
       notes_view_mode: 'hub',
       always_on_top: false,
+      start_with_windows: true,
       show_status_bar: true,
-      tabs: { graph: true, shortcuts: true, bridge: true },
+      tabs: { graph: true, shortcuts: true, bridge: true, reader: true },
       buttons: { sidebar: true, theme: true, export: true, undo: true, pin: true, preview: true, copy: true, delete: true },
       keybindings: {},
-      graph_tabs: [{ id: 'general', name: 'General', tags: [], built_in: true }]
+      graph_tabs: [{ id: 'general', name: 'General', tags: [], built_in: true }],
+      backup: { enabled: false, target_dir: '', schedule: 'daily', custom_hours: 6, include_db_copy: true },
+      saved_docs: []
     },
+    activeReadDoc: null,
     undoStack: new Map()
   };
 
@@ -181,6 +186,7 @@
     document.getElementById('rail-graph').classList.toggle('hidden', tabs.graph === false);
     document.getElementById('rail-routes').classList.toggle('hidden', tabs.shortcuts === false);
     document.getElementById('rail-bridge').classList.toggle('hidden', tabs.bridge === false);
+    document.getElementById('rail-reader').classList.toggle('hidden', tabs.reader === false);
     document.getElementById('status-bar').classList.toggle('hidden', s.show_status_bar === false);
 
     const hkLabel = state.meta.hotkey || 'Ctrl Der + Shift Der';
@@ -195,7 +201,9 @@
       tabs: { ...(state.settings.tabs || {}), ...(partial.tabs || {}) },
       buttons: { ...(state.settings.buttons || {}), ...(partial.buttons || {}) },
       keybindings: { ...(state.settings.keybindings || {}), ...(partial.keybindings || {}) },
-      graph_tabs: partial.graph_tabs || state.settings.graph_tabs
+      graph_tabs: partial.graph_tabs || state.settings.graph_tabs,
+      backup: { ...(state.settings.backup || {}), ...(partial.backup || {}) },
+      saved_docs: partial.saved_docs !== undefined ? partial.saved_docs : state.settings.saved_docs
     };
     state.settings = merged;
     applySettingsToUI();
@@ -218,6 +226,7 @@
     try {
       const res = await api.GetState('', '');
       state.notes = Array.isArray(res.notes) ? res.notes : [];
+      state.trashNotes = Array.isArray(res.trash_notes) ? res.trash_notes : [];
       state.tags = Array.isArray(res.tags) ? res.tags : [];
       state.shortcuts = Array.isArray(res.shortcuts) ? res.shortcuts : [];
       if (state.notes.length && !state.notes.some(n => n.id === state.activeNoteId)) {
@@ -317,6 +326,7 @@
   }
   wirePopoverAnchor('tag-popover', 'btn-tag-popover');
   wirePopoverAnchor('sort-popover', 'btn-sort-popover');
+  wirePopoverAnchor('template-popover', 'btn-template-popover');
 
   // ---------- Mandatory Light-Dismiss Fallback (Modern Web Guidance) ----------
   document.querySelectorAll('dialog[closedby="any"]').forEach(dlg => {
@@ -338,6 +348,7 @@
     graph: document.getElementById('view-graph'),
     routes: document.getElementById('view-routes'),
     bridge: document.getElementById('view-bridge'),
+    reader: document.getElementById('view-reader'),
     settings: document.getElementById('view-settings')
   };
   const searchInput = document.getElementById('global-search-input');
@@ -348,10 +359,12 @@
     const countEl = document.getElementById('header-count');
     const switcher = document.getElementById('notes-mode-switcher');
     const actionBtn = document.getElementById('btn-primary-action');
+    const tplBtn = document.getElementById('btn-template-popover');
     const actionLabel = document.getElementById('primary-action-label');
 
     switcher.classList.toggle('hidden', state.section !== 'notes');
     actionBtn.classList.remove('hidden');
+    if (tplBtn) tplBtn.classList.toggle('hidden', state.section !== 'notes');
 
     if (state.section === 'notes') {
       titleEl.textContent = state.notesMode === 'hub' ? 'Notas' : state.notesMode === 'focus' ? 'Foco' : 'Flujo';
@@ -379,6 +392,13 @@
       countEl.classList.remove('hidden');
       searchInput.placeholder = 'Buscar mensajes del celular...';
       actionLabel.textContent = 'Configurar';
+    } else if (state.section === 'reader') {
+      const docs = Array.isArray(state.settings.saved_docs) ? state.settings.saved_docs : [];
+      titleEl.textContent = 'Lector .md';
+      countEl.textContent = docs.length;
+      countEl.classList.remove('hidden');
+      searchInput.placeholder = 'Filtrar documentos guardados...';
+      actionLabel.textContent = '+ Abrir archivo';
     } else {
       titleEl.textContent = 'Ajustes';
       countEl.classList.add('hidden');
@@ -435,6 +455,10 @@
       views.bridge.classList.remove('hidden');
       renderBridge();
       statusLeft.textContent = 'Puente PC ↔ Celular';
+    } else if (state.section === 'reader') {
+      views.reader.classList.remove('hidden');
+      renderReader();
+      statusLeft.textContent = state.activeReadDoc ? `Solo lectura · ${state.activeReadDoc.name}` : 'Lector Markdown solo lectura';
     } else {
       views.settings.classList.remove('hidden');
       renderSettings();
@@ -442,9 +466,21 @@
     }
   }
 
-  // ---------- HUB (Paginated for 100+ notes) ----------
+  // ---------- HUB (Paginated for 100+ notes + 30-day Trash) ----------
+  function trashDaysLeft(deletedAt) {
+    const d = new Date(deletedAt || 0);
+    if (Number.isNaN(d.getTime())) return 30;
+    const elapsedDays = Math.floor((Date.now() - d.getTime()) / 86400000);
+    return Math.max(1, 30 - elapsedDays);
+  }
+
   function renderHub() {
     document.querySelectorAll('[data-hub-filter]').forEach(b => b.dataset.active = (b.dataset.hubFilter === state.hubFilter) ? 'true' : 'false');
+    const trashCount = state.trashNotes.length;
+    const trashLabelEl = document.getElementById('hub-trash-tab-label');
+    if (trashLabelEl) trashLabelEl.textContent = trashCount > 0 ? `Papelera (${trashCount})` : 'Papelera';
+    document.getElementById('btn-empty-trash').classList.toggle('hidden', state.hubFilter !== 'trash' || trashCount === 0);
+
     document.getElementById('btn-hub-grid').dataset.active = state.hubDensity === 'grid' ? 'true' : 'false';
     document.getElementById('btn-hub-compact').dataset.active = state.hubDensity === 'compact' ? 'true' : 'false';
     document.getElementById('tag-filter-label').textContent = state.hubTag ? `#${state.hubTag}` : '# Etiquetas';
@@ -456,6 +492,36 @@
       getAllTagsWithCount().map(([t, c]) => `<button data-pick-tag="${escapeHtml(t)}" class="pop-item" data-active="${state.hubTag === t}"><span>#${escapeHtml(t)}</span><span style="color:var(--muted)">${c}</span></button>`).join('');
 
     const q = state.searchQuery.trim().toLowerCase();
+    const container = document.getElementById('hub-cards');
+
+    if (state.hubFilter === 'trash') {
+      let trashList = [...state.trashNotes];
+      if (q) trashList = trashList.filter(n => (n.title || '').toLowerCase().includes(q) || (n.content || '').toLowerCase().includes(q));
+      document.getElementById('hub-showing').textContent = `${trashList.length} nota(s) en la papelera (se eliminan automáticamente tras 30 días)`;
+      document.getElementById('hub-pagination').classList.add('hidden');
+      if (!trashList.length) {
+        container.className = '';
+        container.innerHTML = `<div class="empty-state">La papelera está vacía. Las notas borradas se conservan aquí 30 días antes de eliminarse definitivamente.</div>`;
+        return;
+      }
+      container.className = 'cards-grid';
+      container.innerHTML = trashList.map(n => `
+        <article class="note-card" style="cursor:default">
+          <div>
+            <div class="note-card-head">
+              <h3 class="note-card-title">${escapeHtml(n.title || 'Sin título')}</h3>
+              <span class="header-badge">${trashDaysLeft(n.deleted_at)} d</span>
+            </div>
+            <p class="note-card-preview">${escapeHtml(plainPreview(n.content) || 'Sin contenido adicional')}</p>
+          </div>
+          <div class="note-card-foot">
+            <button data-restore-note="${n.id}" class="btn-secondary" style="height:26px">Restaurar</button>
+            <button data-perm-del-note="${n.id}" class="btn-ghost" style="color:var(--danger);height:26px">Borrar definitivo</button>
+          </div>
+        </article>`).join('');
+      return;
+    }
+
     let list = [...state.notes];
     if (q) list = list.filter(n => (n.title || '').toLowerCase().includes(q) || (n.content || '').toLowerCase().includes(q));
     if (state.hubFilter === 'pinned') list = list.filter(n => n.pinned);
@@ -485,7 +551,6 @@
     document.getElementById('hub-prev-page').disabled = state.hubPage <= 1;
     document.getElementById('hub-next-page').disabled = state.hubPage >= totalPages;
 
-    const container = document.getElementById('hub-cards');
     if (!pageItems.length) {
       container.className = '';
       container.innerHTML = `<div class="empty-state">No hay notas para mostrar con este filtro.</div>`;
@@ -1038,6 +1103,202 @@
       </div>`).join('');
   }
 
+  // ---------- READ-ONLY MARKDOWN READER ----------
+  function formatInlineMd(escapedLine) {
+    return escapedLine
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/__([^_]+)__/g, '<strong>$1</strong>')
+      .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  }
+
+  function renderMarkdownReadOnly(raw) {
+    const text = String(raw || '').replace(/\r\n/g, '\n');
+    const lines = text.split('\n');
+    let html = '';
+    let inCode = false;
+    let codeBuf = [];
+    let inUl = false;
+    let inOl = false;
+    let inTable = false;
+
+    const closeLists = () => {
+      if (inUl) { html += '</ul>'; inUl = false; }
+      if (inOl) { html += '</ol>'; inOl = false; }
+      if (inTable) { html += '</tbody></table>'; inTable = false; }
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (line.trim().startsWith('```')) {
+        closeLists();
+        if (!inCode) {
+          inCode = true;
+          codeBuf = [];
+        } else {
+          html += `<pre><code>${escapeHtml(codeBuf.join('\n'))}</code></pre>`;
+          inCode = false;
+        }
+        continue;
+      }
+      if (inCode) {
+        codeBuf.push(line);
+        continue;
+      }
+
+      const trimmed = line.trim();
+      if (!trimmed) {
+        closeLists();
+        continue;
+      }
+
+      // Table row detection (| a | b |)
+      if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+        const cells = trimmed.slice(1, -1).split('|').map(c => c.trim());
+        if (!inTable) {
+          closeLists();
+          const nextLine = (lines[i + 1] || '').trim();
+          const isSep = /^\|?[\s:-]+\|/.test(nextLine);
+          html += '<table>';
+          if (isSep) {
+            html += '<thead><tr>' + cells.map(c => `<th>${formatInlineMd(escapeHtml(c))}</th>`).join('') + '</tr></thead><tbody>';
+            i++; // skip separator line
+          } else {
+            html += '<tbody><tr>' + cells.map(c => `<td>${formatInlineMd(escapeHtml(c))}</td>`).join('') + '</tr>';
+          }
+          inTable = true;
+          continue;
+        }
+        html += '<tr>' + cells.map(c => `<td>${formatInlineMd(escapeHtml(c))}</td>`).join('') + '</tr>';
+        continue;
+      } else if (inTable) {
+        html += '</tbody></table>';
+        inTable = false;
+      }
+
+      if (/^---+$/.test(trimmed) || /^\*\*\*+$/.test(trimmed)) {
+        closeLists();
+        html += '<hr />';
+        continue;
+      }
+
+      const hMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+      if (hMatch) {
+        closeLists();
+        const lvl = hMatch[1].length;
+        html += `<h${lvl}>${formatInlineMd(escapeHtml(hMatch[2]))}</h${lvl}>`;
+        continue;
+      }
+
+      if (trimmed.startsWith('>')) {
+        closeLists();
+        html += `<blockquote>${formatInlineMd(escapeHtml(trimmed.replace(/^>\s?/, '')))}</blockquote>`;
+        continue;
+      }
+
+      const todoMatch = trimmed.match(/^[-*]\s+\[([ xX])\]\s+(.*)$/);
+      if (todoMatch) {
+        if (inOl) { html += '</ol>'; inOl = false; }
+        if (!inUl) { html += '<ul>'; inUl = true; }
+        const checked = todoMatch[1].toLowerCase() === 'x' ? '☑ ' : '☐ ';
+        html += `<li>${checked}${formatInlineMd(escapeHtml(todoMatch[2]))}</li>`;
+        continue;
+      }
+
+      const ulMatch = trimmed.match(/^[-*]\s+(.+)$/);
+      if (ulMatch) {
+        if (inOl) { html += '</ol>'; inOl = false; }
+        if (!inUl) { html += '<ul>'; inUl = true; }
+        html += `<li>${formatInlineMd(escapeHtml(ulMatch[1]))}</li>`;
+        continue;
+      }
+
+      const olMatch = trimmed.match(/^\d+\.\s+(.+)$/);
+      if (olMatch) {
+        if (inUl) { html += '</ul>'; inUl = false; }
+        if (!inOl) { html += '<ol>'; inOl = true; }
+        html += `<li>${formatInlineMd(escapeHtml(olMatch[1]))}</li>`;
+        continue;
+      }
+
+      closeLists();
+      html += `<p>${formatInlineMd(escapeHtml(line))}</p>`;
+    }
+
+    if (inCode) {
+      html += `<pre><code>${escapeHtml(codeBuf.join('\n'))}</code></pre>`;
+    }
+    closeLists();
+    return html || '<p style="color:var(--muted)">(Archivo vacío)</p>';
+  }
+
+  function renderReader() {
+    const docs = Array.isArray(state.settings.saved_docs) ? state.settings.saved_docs : [];
+    const q = state.searchQuery.trim().toLowerCase();
+    const filtered = q ? docs.filter(d => (d.name || '').toLowerCase().includes(q) || (d.path || '').toLowerCase().includes(q)) : docs;
+
+    const strip = document.getElementById('reader-docs-strip');
+    if (!filtered.length) {
+      strip.innerHTML = `<span style="font-size:12px;color:var(--muted)">Sin documentos abiertos aún</span>`;
+    } else {
+      strip.innerHTML = filtered.map(d => {
+        const active = state.activeReadDoc && state.activeReadDoc.path.toLowerCase() === d.path.toLowerCase();
+        return `<button data-read-doc="${escapeHtml(d.path)}" class="reader-doc-pill" data-active="${active}" title="${escapeHtml(d.path)}">${escapeHtml(d.name)}</button>`;
+      }).join('');
+    }
+
+    const actionsEl = document.getElementById('reader-actions');
+    const emptyEl = document.getElementById('reader-empty');
+    const articleEl = document.getElementById('reader-article');
+
+    if (!state.activeReadDoc) {
+      actionsEl.classList.add('hidden');
+      emptyEl.classList.remove('hidden');
+      articleEl.classList.add('hidden');
+      return;
+    }
+
+    actionsEl.classList.remove('hidden');
+    emptyEl.classList.add('hidden');
+    articleEl.classList.remove('hidden');
+
+    document.getElementById('reader-doc-name').textContent = state.activeReadDoc.name || 'Documento';
+    document.getElementById('reader-doc-path').textContent = state.activeReadDoc.path || '';
+    document.getElementById('reader-rendered').innerHTML = renderMarkdownReadOnly(state.activeReadDoc.content || '');
+  }
+
+  async function openReadOnlyFileDialog() {
+    const api = getAPI();
+    if (!api) return;
+    try {
+      const doc = await api.OpenReadOnlyFileDialog();
+      if (!doc || !doc.path) return;
+      state.activeReadDoc = doc;
+      const s = await api.GetSettings();
+      if (s) state.settings = s;
+      state.section = 'reader';
+      renderAll();
+      showToast(`Abierto en solo lectura: ${doc.name}`);
+    } catch (err) {
+      showToast(String(err || 'No se pudo abrir el archivo'));
+    }
+  }
+
+  async function loadSavedDoc(path) {
+    const api = getAPI();
+    if (!api || !path) return;
+    try {
+      const doc = await api.ReadSavedDoc(path);
+      if (doc && doc.path) {
+        state.activeReadDoc = doc;
+        renderAll();
+      }
+    } catch (err) {
+      showToast(String(err || 'No se pudo leer el documento'));
+    }
+  }
+
   // ---------- SETTINGS ----------
   function renderSettings() {
     document.querySelectorAll('.set-tab').forEach(b => b.dataset.active = (b.dataset.setTab === state.settingsTab) ? 'true' : 'false');
@@ -1050,12 +1311,29 @@
     document.getElementById('set-theme-template').value = s.theme_template || 'grafito';
     document.getElementById('set-default-tab').value = s.default_tab || 'notes';
     document.getElementById('set-always-on-top').checked = !!s.always_on_top;
+    document.getElementById('set-start-with-windows').checked = s.start_with_windows !== false;
     document.getElementById('set-show-statusbar').checked = s.show_status_bar !== false;
     document.getElementById('set-tab-graph').checked = !s.tabs || s.tabs.graph !== false;
     document.getElementById('set-tab-shortcuts').checked = !s.tabs || s.tabs.shortcuts !== false;
     document.getElementById('set-tab-bridge').checked = !s.tabs || s.tabs.bridge !== false;
+    document.getElementById('set-tab-reader').checked = !s.tabs || s.tabs.reader !== false;
     document.getElementById('set-global-hotkey').value = s.global_hotkey || 'rctrl+rshift';
     document.getElementById('meta-db-path').textContent = state.meta.db_path || '%APPDATA%\\Velt\\notes.db';
+
+    const bk = s.backup || {};
+    document.getElementById('bk-enabled').checked = !!bk.enabled;
+    document.getElementById('bk-target-dir').value = bk.target_dir || '';
+    document.getElementById('bk-schedule').value = bk.schedule || 'daily';
+    document.getElementById('bk-custom-hours').value = bk.custom_hours || 6;
+    document.getElementById('bk-include-db').checked = bk.include_db_copy !== false;
+    document.getElementById('bk-custom-hours-wrap').classList.toggle('hidden', (bk.schedule || 'daily') !== 'custom_hours');
+    const lastStatusEl = document.getElementById('bk-last-status');
+    if (bk.last_backup_at) {
+      const when = formatRelativeTime(bk.last_backup_at);
+      lastStatusEl.textContent = `Último respaldo: ${when}${bk.last_backup_note ? ' · ' + bk.last_backup_note : ''}`;
+    } else {
+      lastStatusEl.textContent = 'Último respaldo: nunca';
+    }
 
     if (state.bridge && state.bridge.config) {
       const cfg = state.bridge.config;
@@ -1103,7 +1381,7 @@
   }
 
   // ---------- EVENTS ----------
-  ['notes', 'graph', 'routes', 'bridge', 'settings'].forEach(sec => {
+  ['notes', 'graph', 'routes', 'bridge', 'reader', 'settings'].forEach(sec => {
     document.getElementById(`rail-${sec}`).onclick = () => {
       state.section = sec;
       state.searchQuery = '';
@@ -1111,6 +1389,10 @@
       searchClear.classList.add('hidden');
       if (sec === 'notes') state.editorOpen = (state.notesMode === 'focus');
       if (sec === 'bridge' || sec === 'settings') refreshBridge();
+      if (sec === 'reader' && !state.activeReadDoc && state.settings.saved_docs && state.settings.saved_docs.length) {
+        loadSavedDoc(state.settings.saved_docs[0].path);
+        return;
+      }
       renderAll();
     };
   });
@@ -1128,6 +1410,7 @@
     } else if (state.section === 'graph') { initGraphPositions(); drawGraph(); renderGraphPreview(); }
     else if (state.section === 'routes') renderRoutes();
     else if (state.section === 'bridge') renderBridge();
+    else if (state.section === 'reader') renderReader();
   });
   searchClear.onclick = () => { searchInput.value = ''; state.searchQuery = ''; searchClear.classList.add('hidden'); renderAll(); };
   document.getElementById('btn-palette-kbd').onclick = openCmdPalette;
@@ -1142,6 +1425,13 @@
       document.getElementById('gf-name').focus();
     } else if (state.section === 'routes') {
       document.getElementById('route-form').reset();
+      routeTypeUserManual = false;
+      const rfType = document.getElementById('rf-type');
+      if (state.routeTypeFilter && state.routeTypeFilter !== 'all') {
+        rfType.value = state.routeTypeFilter;
+      } else {
+        rfType.value = 'path';
+      }
       document.getElementById('route-dialog').showModal();
       document.getElementById('rf-name').focus();
     } else if (state.section === 'bridge') {
@@ -1149,6 +1439,8 @@
       state.settingsTab = 'bridge';
       refreshBridge();
       renderAll();
+    } else if (state.section === 'reader') {
+      openReadOnlyFileDialog();
     }
   };
 
@@ -1163,17 +1455,44 @@
   });
 
   document.getElementById('hub-quick-check').onclick = () => {
-    const i = document.getElementById('hub-quick-input');
-    i.value = i.value ? `${i.value}\n- [ ] ` : '- [ ] ';
-    i.focus();
+    const bodyEl = document.getElementById('hub-quick-body');
+    if (!bodyEl) return;
+    bodyEl.value = bodyEl.value ? `${bodyEl.value}\n- [ ] ` : '- [ ] ';
+    bodyEl.focus();
   };
+  function submitHubQuickCapture() {
+    const titleEl = document.getElementById('hub-quick-title');
+    const bodyEl = document.getElementById('hub-quick-body');
+    const title = titleEl ? titleEl.value.trim() : '';
+    const body = bodyEl ? bodyEl.value.trim() : '';
+    if (!title && !body) return;
+    let content = '';
+    if (title && body) content = `# ${title}\n\n${body}`;
+    else if (title) content = `# ${title}`;
+    else content = body;
+    createNewNote(content, false);
+    if (titleEl) titleEl.value = '';
+    if (bodyEl) bodyEl.value = '';
+  }
   document.getElementById('hub-quick-form').onsubmit = (e) => {
     e.preventDefault();
-    const i = document.getElementById('hub-quick-input');
-    if (!i.value.trim()) return;
-    createNewNote(i.value.trim(), false);
-    i.value = '';
+    submitHubQuickCapture();
   };
+  document.getElementById('hub-quick-title').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      submitHubQuickCapture();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      document.getElementById('hub-quick-body')?.focus();
+    }
+  });
+  document.getElementById('hub-quick-body').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      submitHubQuickCapture();
+    }
+  });
   document.getElementById('stream-composer').onsubmit = (e) => {
     e.preventDefault();
     const ta = document.getElementById('stream-input');
@@ -1223,6 +1542,36 @@
     document.getElementById('sort-popover').hidePopover?.();
     renderHub();
   };
+  document.getElementById('template-popover').onclick = (e) => {
+    const b = e.target.closest('[data-tpl]');
+    if (!b) return;
+    document.getElementById('template-popover').hidePopover?.();
+    const today = new Date().toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const templates = {
+      blank: '',
+      idea: `# Nueva idea\n\n## Contexto\n\n## Siguiente paso\n- [ ] \n\n#idea`,
+      checklist: `# Checklist\n\n- [ ] Tarea 1\n- [ ] Tarea 2\n- [ ] Tarea 3\n\n#todo`,
+      log: `# Bitácora · ${today}\n\n## Hoy\n- \n\n## Pendientes\n- [ ] \n\n#bitacora`,
+      project: `# Proyecto · \n\n## Objetivo\n\n## Notas técnicas\n\n## Conexiones\n\n#aiko`
+    };
+    const content = templates[b.dataset.tpl] !== undefined ? templates[b.dataset.tpl] : '';
+    createNewNote(content, true);
+  };
+  document.getElementById('btn-empty-trash').onclick = () => {
+    if (!state.trashNotes.length) return;
+    askConfirm({
+      title: '¿Vaciar la papelera?',
+      message: `Se eliminarán definitivamente ${state.trashNotes.length} nota(s) de la papelera. Esta acción no se puede deshacer.`,
+      confirmLabel: 'Vaciar papelera',
+      onConfirm: async () => {
+        const api = getAPI();
+        if (!api) return;
+        await api.EmptyTrash();
+        showToast('Papelera vaciada');
+        await refreshState();
+      }
+    });
+  };
 
   // Editor Events
   document.getElementById('btn-back-hub').onclick = () => { state.editorOpen = false; renderAll(); };
@@ -1271,26 +1620,164 @@
     const n = state.notes.find(x => x.id === state.activeNoteId);
     if (!n) return;
     askConfirm({
-      title: '¿Borrar esta nota?',
-      message: `¿Estás seguro de que deseas eliminar "${n.title || 'Sin título'}"? Esta acción no se puede deshacer.`,
-      confirmLabel: 'Borrar nota',
+      title: '¿Mover esta nota a la papelera?',
+      message: `"${n.title || 'Sin título'}" se moverá a la Papelera y podrás restaurarla durante los próximos 30 días.`,
+      confirmLabel: 'Mover a papelera',
       onConfirm: async () => {
         const api = getAPI();
         if (!api || !state.activeNoteId) return;
         await api.DeleteNote(state.activeNoteId);
-        state.notes = state.notes.filter(item => item.id !== state.activeNoteId);
-        state.activeNoteId = state.notes.length ? state.notes[0].id : null;
         currentRichNoteId = null;
         state.editorOpen = (state.notesMode === 'focus');
-        showToast('Nota eliminada');
-        renderAll();
+        showToast('Nota movida a la papelera (30 días)');
+        await refreshState();
       }
     });
   };
 
+  // ---------- Editor Autocomplete ([[links]] & #tags) ----------
+  const acBox = document.getElementById('editor-autocomplete');
+  let acState = { open: false, kind: null, query: '', items: [], index: 0, node: null, startOffset: 0, endOffset: 0 };
+
+  function closeEditorAC() {
+    acState.open = false;
+    if (acBox) acBox.classList.add('hidden');
+  }
+
+  function renderEditorAC(caretRect) {
+    if (!acBox || !acState.items.length) { closeEditorAC(); return; }
+    acState.open = true;
+    const label = acState.kind === 'link' ? 'Enlazar nota [[...]]' : 'Insertar etiqueta #...';
+    acBox.innerHTML = `<div class="editor-ac-head">${label}</div>` + acState.items.map((it, i) => `
+      <button type="button" data-ac-idx="${i}" class="pop-item" data-active="${i === acState.index}">
+        <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(it.label)}</span>
+        ${it.meta ? `<span style="color:var(--muted);flex-shrink:0">${escapeHtml(it.meta)}</span>` : ''}
+      </button>`).join('');
+    acBox.classList.remove('hidden');
+
+    if (caretRect) {
+      const pad = 10;
+      const boxW = acBox.offsetWidth || 240;
+      const boxH = acBox.offsetHeight || 160;
+      let left = caretRect.left;
+      let top = caretRect.bottom + 6;
+      if (left + boxW > window.innerWidth - pad) left = Math.max(pad, window.innerWidth - boxW - pad);
+      if (top + boxH > window.innerHeight - pad) top = Math.max(pad, caretRect.top - boxH - 6);
+      acBox.style.left = `${Math.round(left)}px`;
+      acBox.style.top = `${Math.round(top)}px`;
+    }
+  }
+
+  function updateEditorAutocomplete() {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !sel.isCollapsed) { closeEditorAC(); return; }
+    const range = sel.getRangeAt(0);
+    const node = range.startContainer;
+    if (!node || node.nodeType !== Node.TEXT_NODE || !edRich.contains(node)) { closeEditorAC(); return; }
+
+    const before = node.textContent.slice(0, range.startOffset);
+    let kind = null;
+    let query = '';
+    let startOffset = 0;
+
+    const linkMatch = before.match(/\[\[([^\]\n]*)$/);
+    const tagMatch = !linkMatch ? before.match(/(?:^|\s)#([a-zA-Z0-9_\-áéíóúñÁÉÍÓÚÑ]*)$/) : null;
+
+    if (linkMatch) {
+      kind = 'link';
+      query = linkMatch[1];
+      startOffset = range.startOffset - linkMatch[0].length;
+    } else if (tagMatch) {
+      kind = 'tag';
+      query = tagMatch[1];
+      startOffset = range.startOffset - (tagMatch[1].length + 1);
+    } else {
+      closeEditorAC();
+      return;
+    }
+
+    const qLow = query.toLowerCase();
+    let items = [];
+    if (kind === 'link') {
+      items = state.notes
+        .filter(n => n.id !== state.activeNoteId && (n.title || '').toLowerCase().includes(qLow))
+        .slice(0, 8)
+        .map(n => ({ label: n.title || 'Sin título', value: `[[${n.title || 'Sin título'}]]`, meta: 'Nota' }));
+    } else {
+      items = getAllTagsWithCount()
+        .filter(([t]) => t.includes(qLow))
+        .slice(0, 8)
+        .map(([t, c]) => ({ label: `#${t}`, value: `#${t} `, meta: String(c) }));
+    }
+
+    if (!items.length) { closeEditorAC(); return; }
+
+    acState = {
+      open: true,
+      kind,
+      query,
+      items,
+      index: 0,
+      node,
+      startOffset,
+      endOffset: range.startOffset
+    };
+
+    const rect = range.getBoundingClientRect();
+    renderEditorAC(rect && (rect.width || rect.height || rect.left || rect.top) ? rect : edRich.getBoundingClientRect());
+  }
+
+  function applyEditorAC(idx) {
+    const item = acState.items[idx];
+    if (!item || !acState.node) { closeEditorAC(); return; }
+    const text = acState.node.textContent || '';
+    const nextText = text.slice(0, acState.startOffset) + item.value + text.slice(acState.endOffset);
+    acState.node.textContent = nextText;
+    const newPos = acState.startOffset + item.value.length;
+    const range = document.createRange();
+    range.setStart(acState.node, Math.min(newPos, nextText.length));
+    range.collapse(true);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    closeEditorAC();
+    syncEditorToStateAndSave();
+  }
+
+  if (acBox) {
+    acBox.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      const btn = e.target.closest('[data-ac-idx]');
+      if (btn) applyEditorAC(Number(btn.dataset.acIdx));
+    });
+  }
+
   document.getElementById('ed-title').addEventListener('input', syncEditorToStateAndSave);
   const edRich = document.getElementById('ed-rich');
-  edRich.addEventListener('input', syncEditorToStateAndSave);
+  edRich.addEventListener('input', () => {
+    syncEditorToStateAndSave();
+    updateEditorAutocomplete();
+  });
+  edRich.addEventListener('keydown', (e) => {
+    if (!acState.open) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      acState.index = (acState.index + 1) % acState.items.length;
+      renderEditorAC(null);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      acState.index = (acState.index - 1 + acState.items.length) % acState.items.length;
+      renderEditorAC(null);
+    } else if (e.key === 'Enter' || e.key === 'Tab') {
+      e.preventDefault();
+      applyEditorAC(acState.index);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeEditorAC();
+    }
+  });
+  edRich.addEventListener('blur', () => setTimeout(closeEditorAC, 120));
   edRich.addEventListener('change', (e) => {
     const cb = e.target.closest('input[type="checkbox"]');
     if (cb) { cb.closest('.todo-row')?.classList.toggle('done', cb.checked); syncEditorToStateAndSave(); }
@@ -1332,16 +1819,39 @@
     e.target.value = '';
   });
 
-  // Forms: New Route & New Graph Tab
+  // Forms: New Route (with real-time target auto-detection) & New Graph Tab
+  let routeTypeUserManual = false;
+  function detectRouteKind(rawTarget) {
+    const v = String(rawTarget || '').trim();
+    if (!v) return null;
+    if (/^(https?:\/\/|www\.)/i.test(v)) return 'url';
+    if (/^([a-zA-Z]:[\\/]|\\\\|%[^%]+%[\\/]?)/.test(v)) return 'path';
+    if (/^[a-zA-Z0-9._-]+\.(com|org|net|io|dev|cl|es|app|ai|gg|me)(\/|$)/i.test(v)) return 'url';
+    return 'command';
+  }
+  document.getElementById('rf-type').addEventListener('change', () => { routeTypeUserManual = true; });
+  document.getElementById('rf-target').addEventListener('input', (e) => {
+    if (routeTypeUserManual) return;
+    const detected = detectRouteKind(e.target.value);
+    if (detected) {
+      document.getElementById('rf-type').value = detected;
+    }
+  });
+
   document.getElementById('route-form').onsubmit = async (e) => {
     e.preventDefault();
     const api = getAPI();
     if (!api) return;
     try {
+      let targetVal = document.getElementById('rf-target').value.trim();
+      const kindVal = document.getElementById('rf-type').value;
+      if (kindVal === 'url' && targetVal && !/^https?:\/\//i.test(targetVal)) {
+        targetVal = 'https://' + targetVal;
+      }
       await api.CreateShortcut(
         document.getElementById('rf-name').value.trim(),
-        document.getElementById('rf-type').value,
-        document.getElementById('rf-target').value.trim(),
+        kindVal,
+        targetVal,
         document.getElementById('rf-category').value.trim() || 'general'
       );
       document.getElementById('route-dialog').close();
@@ -1395,10 +1905,58 @@
   document.getElementById('set-theme-template').onchange = (e) => { persistSettings({ theme_template: e.target.value }); showToast('Tema aplicado'); };
   document.getElementById('set-default-tab').onchange = (e) => { persistSettings({ default_tab: e.target.value }); showToast('Pestaña inicial guardada'); };
   document.getElementById('set-always-on-top').onchange = (e) => { persistSettings({ always_on_top: e.target.checked }); };
+  document.getElementById('set-start-with-windows').onchange = (e) => {
+    persistSettings({ start_with_windows: e.target.checked });
+    showToast(e.target.checked ? 'Velt iniciará con Windows' : 'Inicio con Windows desactivado');
+  };
   document.getElementById('set-show-statusbar').onchange = (e) => { persistSettings({ show_status_bar: e.target.checked }); };
   document.getElementById('set-tab-graph').onchange = (e) => { persistSettings({ tabs: { graph: e.target.checked } }); };
   document.getElementById('set-tab-shortcuts').onchange = (e) => { persistSettings({ tabs: { shortcuts: e.target.checked } }); };
   document.getElementById('set-tab-bridge').onchange = (e) => { persistSettings({ tabs: { bridge: e.target.checked } }); };
+  document.getElementById('set-tab-reader').onchange = (e) => { persistSettings({ tabs: { reader: e.target.checked } }); };
+
+  // Reader Actions
+  document.getElementById('reader-open-empty').onclick = openReadOnlyFileDialog;
+  document.getElementById('reader-reload').onclick = () => {
+    if (state.activeReadDoc) {
+      loadSavedDoc(state.activeReadDoc.path);
+      showToast('Archivo recargado');
+    }
+  };
+  document.getElementById('reader-open-folder').onclick = async () => {
+    const api = getAPI();
+    if (!api || !state.activeReadDoc) return;
+    try { const msg = await api.OpenSavedDocFolder(state.activeReadDoc.path); showToast(msg || 'Carpeta abierta'); } catch (e) { showToast(String(e)); }
+  };
+  document.getElementById('reader-to-note').onclick = async () => {
+    if (!state.activeReadDoc) return;
+    await createNewNote(state.activeReadDoc.content || `# ${state.activeReadDoc.name}`, true);
+    state.section = 'notes';
+    renderAll();
+    showToast('Copiado como nueva nota editable');
+  };
+  document.getElementById('reader-remove').onclick = () => {
+    if (!state.activeReadDoc) return;
+    const target = state.activeReadDoc;
+    askConfirm({
+      title: '¿Quitar documento de la lista?',
+      message: `Se quitará "${target.name}" de tu lista de lectura en Velt. El archivo original en tu disco NO se borrará.`,
+      confirmLabel: 'Quitar de la lista',
+      onConfirm: async () => {
+        const api = getAPI();
+        if (!api) return;
+        const nextDocs = await api.RemoveSavedDoc(target.path);
+        state.settings.saved_docs = Array.isArray(nextDocs) ? nextDocs : [];
+        state.activeReadDoc = null;
+        if (state.settings.saved_docs.length) {
+          await loadSavedDoc(state.settings.saved_docs[0].path);
+        } else {
+          renderAll();
+        }
+        showToast('Documento quitado de la lista');
+      }
+    });
+  };
   document.getElementById('set-global-hotkey').onchange = (e) => { persistSettings({ global_hotkey: e.target.value }); showToast('Atajo actualizado'); };
 
   document.getElementById('btn-toggle-secrets').onclick = () => { state.secretsVisible = !state.secretsVisible; renderSettings(); };
@@ -1424,6 +1982,57 @@
     } catch (err) {
       showToast(String(err || 'Error guardando Puente'));
     }
+  };
+  document.getElementById('bk-schedule').onchange = (e) => {
+    document.getElementById('bk-custom-hours-wrap').classList.toggle('hidden', e.target.value !== 'custom_hours');
+  };
+  document.getElementById('btn-choose-bk-dir').onclick = async () => {
+    const api = getAPI();
+    if (!api) return;
+    try {
+      const dir = await api.ChooseBackupDirectory();
+      if (dir) {
+        document.getElementById('bk-target-dir').value = dir;
+        showToast('Carpeta seleccionada');
+      }
+    } catch (e) { showToast(String(e)); }
+  };
+  document.getElementById('btn-open-bk-dir').onclick = async () => {
+    const api = getAPI();
+    if (!api) return;
+    try { const msg = await api.OpenBackupDirectory(); showToast(msg || 'Carpeta abierta'); } catch (e) { showToast(String(e)); }
+  };
+  document.getElementById('btn-save-backup').onclick = async () => {
+    const enabled = document.getElementById('bk-enabled').checked;
+    const target_dir = document.getElementById('bk-target-dir').value.trim();
+    const schedule = document.getElementById('bk-schedule').value;
+    const custom_hours = Math.max(1, Math.min(720, Number(document.getElementById('bk-custom-hours').value) || 6));
+    const include_db_copy = document.getElementById('bk-include-db').checked;
+    if (enabled && !target_dir) {
+      showToast('Elige primero una carpeta de respaldo');
+      return;
+    }
+    await persistSettings({ backup: { enabled, target_dir, schedule, custom_hours, include_db_copy } });
+    renderSettings();
+    showToast('Programación de respaldo guardada');
+  };
+  document.getElementById('btn-run-backup').onclick = async () => {
+    const api = getAPI();
+    if (!api) return;
+    try {
+      // Save current directory/options first so "Respaldar ahora" uses what the user sees.
+      const enabled = document.getElementById('bk-enabled').checked;
+      const target_dir = document.getElementById('bk-target-dir').value.trim();
+      const schedule = document.getElementById('bk-schedule').value;
+      const custom_hours = Math.max(1, Math.min(720, Number(document.getElementById('bk-custom-hours').value) || 6));
+      const include_db_copy = document.getElementById('bk-include-db').checked;
+      await persistSettings({ backup: { enabled, target_dir, schedule, custom_hours, include_db_copy } });
+      const res = await api.RunBackupNow();
+      const s = await api.GetSettings();
+      if (s) state.settings = s;
+      renderSettings();
+      showToast(`Respaldo completado: ${res.count} notas`);
+    } catch (e) { showToast(String(e)); }
   };
   document.getElementById('btn-export-md').onclick = async () => {
     const api = getAPI();
@@ -1546,7 +2155,40 @@
     if (cmdPick) { cmdDialog.close(); openNote(Number(cmdPick.dataset.cmdPick), false); return; }
 
     const gFocus = e.target.closest('[data-graph-focus]');
-    if (gFocus) { state.graphSelectedId = Number(gFocus.dataset.graphFocus); drawGraph(); renderGraphPreview(); }
+    if (gFocus) { state.graphSelectedId = Number(gFocus.dataset.graphFocus); drawGraph(); renderGraphPreview(); return; }
+
+    const readDocBtn = e.target.closest('[data-read-doc]');
+    if (readDocBtn) { loadSavedDoc(readDocBtn.dataset.readDoc); return; }
+
+    const restoreBtn = e.target.closest('[data-restore-note]');
+    if (restoreBtn) {
+      const api = getAPI();
+      if (api) {
+        await api.RestoreNote(Number(restoreBtn.dataset.restoreNote));
+        showToast('Nota restaurada');
+        await refreshState();
+      }
+      return;
+    }
+
+    const permDelBtn = e.target.closest('[data-perm-del-note]');
+    if (permDelBtn) {
+      const nid = Number(permDelBtn.dataset.permDelNote);
+      const target = state.trashNotes.find(x => x.id === nid);
+      askConfirm({
+        title: '¿Eliminar definitivamente?',
+        message: `¿Borrar "${target ? target.title : 'esta nota'}" de forma permanente? Ya no podrás recuperarla.`,
+        confirmLabel: 'Borrar definitivo',
+        onConfirm: async () => {
+          const api = getAPI();
+          if (api) {
+            await api.PermanentDeleteNote(nid);
+            showToast('Nota eliminada definitivamente');
+            await refreshState();
+          }
+        }
+      });
+    }
   });
 
   document.addEventListener('dblclick', async (e) => {
@@ -1587,6 +2229,8 @@
       e.preventDefault(); document.getElementById('rail-routes').click();
     } else if (ctrl && e.key === '4') {
       e.preventDefault(); document.getElementById('rail-bridge').click();
+    } else if (ctrl && e.key === '5') {
+      e.preventDefault(); document.getElementById('rail-reader').click();
     } else if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
       if (state.section === 'notes' && state.editorOpen && state.notesMode !== 'focus') {
         state.editorOpen = false;
@@ -1623,8 +2267,26 @@
       });
       window.runtime.EventsOn('quick-show', () => {
         if (state.section === 'notes' && state.notesMode === 'hub' && !state.editorOpen) {
-          document.getElementById('hub-quick-input')?.focus();
+          document.getElementById('hub-quick-title')?.focus();
         }
+      });
+      window.runtime.EventsOn('tray-new-note', () => {
+        state.section = 'notes';
+        state.notesMode = 'hub';
+        state.editorOpen = false;
+        renderAll();
+        setTimeout(() => document.getElementById('hub-quick-title')?.focus(), 40);
+      });
+      window.runtime.EventsOn('backup-updated', async () => {
+        const api = getAPI();
+        if (!api) return;
+        try {
+          const s = await api.GetSettings();
+          if (s) {
+            state.settings = s;
+            if (state.section === 'settings' && state.settingsTab === 'data') renderSettings();
+          }
+        } catch (_) {}
       });
     }
   }
