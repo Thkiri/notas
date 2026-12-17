@@ -19,6 +19,9 @@
     hubPageSize: 12,
     streamLimit: 12,
     streamTag: null,
+    streamScope: 'all',       // all | pinned | linked
+    streamDate: 'all',        // all | today | 7d | 30d
+    streamSort: 'newest',     // newest | oldest | alpha
     activeGraphTabId: 'general',
     graphSelectedId: null,
     routeTypeFilter: 'all',
@@ -257,6 +260,64 @@
     }, 260);
   }
 
+  // ---------- Universal Confirmation Dialog (never delete on accidental click) ----------
+  let pendingConfirmAction = null;
+  function askConfirm({ title, message, confirmLabel, onConfirm }) {
+    document.getElementById('del-dlg-title').textContent = title || '¿Confirmar acción?';
+    document.getElementById('del-dlg-msg').textContent = message || '¿Seguro que deseas continuar?';
+    document.getElementById('confirm-delete-btn').textContent = confirmLabel || 'Eliminar';
+    pendingConfirmAction = onConfirm;
+    document.getElementById('delete-dialog').showModal();
+  }
+
+  document.getElementById('confirm-delete-btn').onclick = async () => {
+    const fn = pendingConfirmAction;
+    pendingConfirmAction = null;
+    document.getElementById('delete-dialog').close();
+    if (typeof fn === 'function') {
+      await fn();
+    }
+  };
+
+  // ---------- Viewport-Clamped Popover Positioning (directly under trigger button) ----------
+  function positionPopoverUnder(popEl, triggerEl) {
+    if (!popEl || !triggerEl) return;
+    const rect = triggerEl.getBoundingClientRect();
+    const pad = 10;
+    const popW = popEl.offsetWidth || 190;
+    const popH = popEl.offsetHeight || 200;
+
+    let left = rect.left;
+    if (left + popW > window.innerWidth - pad) {
+      left = Math.max(pad, rect.right - popW);
+    }
+    if (left < pad) left = pad;
+
+    let top = rect.bottom + 6;
+    if (top + popH > window.innerHeight - pad) {
+      top = Math.max(pad, rect.top - popH - 6);
+    }
+
+    popEl.style.left = `${Math.round(left)}px`;
+    popEl.style.top = `${Math.round(top)}px`;
+  }
+
+  function wirePopoverAnchor(popId, triggerId) {
+    const pop = document.getElementById(popId);
+    const trigger = document.getElementById(triggerId);
+    if (!pop || !trigger) return;
+    pop.addEventListener('toggle', (e) => {
+      if (e.newState === 'open' || pop.matches(':popover-open')) {
+        requestAnimationFrame(() => positionPopoverUnder(pop, trigger));
+      }
+    });
+    window.addEventListener('resize', () => {
+      if (pop.matches(':popover-open')) positionPopoverUnder(pop, trigger);
+    });
+  }
+  wirePopoverAnchor('tag-popover', 'btn-tag-popover');
+  wirePopoverAnchor('sort-popover', 'btn-sort-popover');
+
   // ---------- Mandatory Light-Dismiss Fallback (Modern Web Guidance) ----------
   document.querySelectorAll('dialog[closedby="any"]').forEach(dlg => {
     if (!('closedBy' in HTMLDialogElement.prototype)) {
@@ -468,31 +529,66 @@
     }
   }
 
-  // ---------- STREAM ----------
+  // ---------- STREAM (with Date, Scope, Sort, Tag & Search filters) ----------
+  function matchesDateRange(iso, range) {
+    if (range === 'all') return true;
+    const d = new Date(iso || 0);
+    if (Number.isNaN(d.getTime())) return false;
+    const now = Date.now();
+    const diffMs = now - d.getTime();
+    if (range === 'today') {
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      return d.getTime() >= todayStart.getTime();
+    }
+    if (range === '7d') return diffMs <= 7 * 86400000;
+    if (range === '30d') return diffMs <= 30 * 86400000;
+    return true;
+  }
+
   function renderStream() {
+    document.querySelectorAll('.stream-scope-btn').forEach(b => {
+      b.dataset.active = (b.dataset.streamScope === state.streamScope) ? 'true' : 'false';
+    });
+    document.getElementById('stream-date-filter').value = state.streamDate;
+    document.getElementById('stream-sort-filter').value = state.streamSort;
+
+    const hasStreamFilters = state.streamScope !== 'all' || state.streamDate !== 'all' || state.streamSort !== 'newest' || !!state.streamTag || !!state.searchQuery;
+    document.getElementById('stream-clear-filters').classList.toggle('hidden', !hasStreamFilters);
+
     const tagBar = document.getElementById('stream-tag-bar');
     tagBar.innerHTML = `<button data-stream-tag="" class="chip-btn" data-active="${!state.streamTag}">Todo</button>` +
       getAllTagsWithCount().slice(0, 12).map(([t, c]) => `<button data-stream-tag="${escapeHtml(t)}" class="chip-btn" data-active="${state.streamTag === t}">#${escapeHtml(t)} (${c})</button>`).join('');
 
     const q = state.searchQuery.trim().toLowerCase();
-    let list = [...state.notes].sort((a, b) => new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime());
+    let list = [...state.notes];
     if (q) list = list.filter(n => (n.title || '').toLowerCase().includes(q) || (n.content || '').toLowerCase().includes(q));
+    if (state.streamScope === 'pinned') list = list.filter(n => n.pinned);
+    if (state.streamScope === 'linked') list = list.filter(n => getConnectedNotes(n).length > 0);
+    if (state.streamDate !== 'all') list = list.filter(n => matchesDateRange(n.updated_at, state.streamDate));
     if (state.streamTag) list = list.filter(n => extractTags(n.content).includes(state.streamTag));
 
+    list.sort((a, b) => {
+      if (state.streamSort === 'alpha') return (a.title || '').localeCompare(b.title || '');
+      if (state.streamSort === 'oldest') return new Date(a.updated_at || 0).getTime() - new Date(b.updated_at || 0).getTime();
+      return new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime();
+    });
+
     const visible = list.slice(0, state.streamLimit);
+    document.getElementById('stream-showing').textContent = `Mostrando ${visible.length} de ${list.length} notas`;
     document.getElementById('stream-more-wrap').classList.toggle('hidden', visible.length >= list.length);
     document.getElementById('stream-load-more').textContent = `Cargar más (${visible.length} de ${list.length})`;
 
     const groups = new Map();
     visible.forEach(n => {
-      const g = getDayGroup(n.updated_at);
+      const g = state.streamSort === 'alpha' ? 'ORDEN ALFABÉTICO' : getDayGroup(n.updated_at);
       if (!groups.has(g)) groups.set(g, []);
       groups.get(g).push(n);
     });
 
     const feed = document.getElementById('stream-feed');
     if (!visible.length) {
-      feed.innerHTML = `<div class="empty-state">No hay notas en el flujo.</div>`;
+      feed.innerHTML = `<div class="empty-state">No hay notas en el flujo con esos filtros.</div>`;
       return;
     }
     feed.innerHTML = [...groups.entries()].map(([day, items]) => `
@@ -503,6 +599,7 @@
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px">
               <div style="display:flex;align-items:center;gap:8px;min-width:0">
                 <span class="mono" style="color:var(--muted)">${formatRelativeTime(n.updated_at)}</span>
+                ${n.pinned ? '<span style="color:var(--accent)">★</span>' : ''}
                 <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(n.title || 'Sin título')}</strong>
               </div>
               <button data-open-note="${n.id}" class="btn-secondary" style="height:26px">Editar ↗</button>
@@ -670,10 +767,38 @@
     }
   }
 
-  // ---------- MULTI-TAB GRAPHS ----------
+  // ---------- MULTI-TAB GRAPHS (with adaptive node hit radius) ----------
   const canvas = document.getElementById('graph-canvas');
   const ctx = canvas.getContext('2d');
-  let graphNodes = [], graphZoom = 1, draggingNode = null;
+  let graphNodes = [], graphZoom = 1, draggingNode = null, hoveredNodeId = null;
+
+  function findHitGraphNode(pt) {
+    let best = null;
+    let bestDist = Infinity;
+    for (let i = 0; i < graphNodes.length; i++) {
+      const g = graphNodes[i];
+      const dist = Math.hypot(g.x - pt.x, g.y - pt.y);
+      // Compute nearest neighbor distance so isolated nodes are generous to click (~38px),
+      // while crowded clusters tighten smoothly down to the exact circle (~13px).
+      let nearest = Infinity;
+      for (let j = 0; j < graphNodes.length; j++) {
+        if (i === j) continue;
+        const nd = Math.hypot(g.x - graphNodes[j].x, g.y - graphNodes[j].y);
+        if (nd < nearest) nearest = nd;
+      }
+      const maxGenerous = 38 / Math.max(0.5, graphZoom);
+      const minTight = 13 / Math.max(0.5, graphZoom);
+      const dynamicRadius = nearest === Infinity
+        ? maxGenerous
+        : Math.max(minTight, Math.min(maxGenerous, nearest * 0.45));
+
+      if (dist <= dynamicRadius && dist < bestDist) {
+        best = g;
+        bestDist = dist;
+      }
+    }
+    return best;
+  }
 
   function getGraphTabs() {
     return (state.settings.graph_tabs && state.settings.graph_tabs.length)
@@ -778,11 +903,20 @@
       const p = map.get(n.id);
       if (!p) return;
       const sel = n.id === state.graphSelectedId;
-      ctx.beginPath(); ctx.arc(p.x, p.y, sel ? 11 : 8, 0, Math.PI * 2);
+      const hov = n.id === hoveredNodeId && !sel;
+      if (hov || sel) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, sel ? 18 : 16, 0, Math.PI * 2);
+        ctx.fillStyle = accent;
+        ctx.globalAlpha = sel ? 0.16 : 0.12;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      ctx.beginPath(); ctx.arc(p.x, p.y, sel ? 11 : (hov ? 9.5 : 8), 0, Math.PI * 2);
       ctx.fillStyle = sel ? accent : card; ctx.fill();
-      ctx.lineWidth = sel ? 2.5 : 1.5; ctx.strokeStyle = sel ? fg : muted; ctx.stroke();
-      ctx.font = sel ? '600 12px system-ui, sans-serif' : '500 12px system-ui, sans-serif';
-      ctx.fillStyle = sel ? fg : muted; ctx.textAlign = 'center';
+      ctx.lineWidth = sel ? 2.5 : (hov ? 2 : 1.5); ctx.strokeStyle = (sel || hov) ? fg : muted; ctx.stroke();
+      ctx.font = (sel || hov) ? '600 12px system-ui, sans-serif' : '500 12px system-ui, sans-serif';
+      ctx.fillStyle = (sel || hov) ? fg : muted; ctx.textAlign = 'center';
       ctx.fillText((n.title || 'Sin título').slice(0, 26), p.x, p.y + 24);
     });
     ctx.restore();
@@ -814,13 +948,25 @@
   }
   canvas.addEventListener('pointerdown', (e) => {
     const pt = screenToGraph(e.clientX, e.clientY);
-    const hit = graphNodes.find(g => Math.hypot(g.x - pt.x, g.y - pt.y) < 16);
+    const hit = findHitGraphNode(pt);
     if (hit) { draggingNode = hit; state.graphSelectedId = hit.id; drawGraph(); renderGraphPreview(); }
   });
   window.addEventListener('pointermove', (e) => {
-    if (!draggingNode) return;
-    const pt = screenToGraph(e.clientX, e.clientY);
-    draggingNode.x = pt.x; draggingNode.y = pt.y; drawGraph();
+    if (draggingNode) {
+      const pt = screenToGraph(e.clientX, e.clientY);
+      draggingNode.x = pt.x; draggingNode.y = pt.y; drawGraph();
+      return;
+    }
+    if (state.section === 'graph' && e.target === canvas) {
+      const pt = screenToGraph(e.clientX, e.clientY);
+      const hit = findHitGraphNode(pt);
+      const nextId = hit ? hit.id : null;
+      if (nextId !== hoveredNodeId) {
+        hoveredNodeId = nextId;
+        canvas.style.cursor = hit ? 'pointer' : 'grab';
+        drawGraph();
+      }
+    }
   });
   window.addEventListener('pointerup', () => { draggingNode = null; });
   window.addEventListener('resize', () => { if (state.section === 'graph') { resizeGraph(); drawGraph(); } });
@@ -1044,6 +1190,23 @@
   document.getElementById('hub-next-page').onclick = () => { state.hubPage++; renderHub(); };
   document.getElementById('stream-load-more').onclick = () => { state.streamLimit += 12; renderStream(); };
 
+  document.querySelectorAll('.stream-scope-btn').forEach(b => {
+    b.onclick = () => { state.streamScope = b.dataset.streamScope; state.streamLimit = 12; renderStream(); };
+  });
+  document.getElementById('stream-date-filter').onchange = (e) => { state.streamDate = e.target.value; state.streamLimit = 12; renderStream(); };
+  document.getElementById('stream-sort-filter').onchange = (e) => { state.streamSort = e.target.value; state.streamLimit = 12; renderStream(); };
+  document.getElementById('stream-clear-filters').onclick = () => {
+    state.streamScope = 'all';
+    state.streamDate = 'all';
+    state.streamSort = 'newest';
+    state.streamTag = null;
+    state.searchQuery = '';
+    searchInput.value = '';
+    searchClear.classList.add('hidden');
+    state.streamLimit = 12;
+    renderStream();
+  };
+
   document.getElementById('tag-popover').onclick = (e) => {
     const b = e.target.closest('[data-pick-tag]');
     if (!b) return;
@@ -1107,20 +1270,22 @@
   document.getElementById('ed-delete').onclick = () => {
     const n = state.notes.find(x => x.id === state.activeNoteId);
     if (!n) return;
-    document.getElementById('del-dlg-msg').textContent = `Se eliminará "${n.title || 'Sin título'}". Esta acción no se puede deshacer.`;
-    document.getElementById('delete-dialog').showModal();
-  };
-  document.getElementById('confirm-delete-btn').onclick = async () => {
-    const api = getAPI();
-    if (!api || !state.activeNoteId) return;
-    await api.DeleteNote(state.activeNoteId);
-    state.notes = state.notes.filter(n => n.id !== state.activeNoteId);
-    state.activeNoteId = state.notes.length ? state.notes[0].id : null;
-    currentRichNoteId = null;
-    state.editorOpen = (state.notesMode === 'focus');
-    document.getElementById('delete-dialog').close();
-    showToast('Nota eliminada');
-    renderAll();
+    askConfirm({
+      title: '¿Borrar esta nota?',
+      message: `¿Estás seguro de que deseas eliminar "${n.title || 'Sin título'}"? Esta acción no se puede deshacer.`,
+      confirmLabel: 'Borrar nota',
+      onConfirm: async () => {
+        const api = getAPI();
+        if (!api || !state.activeNoteId) return;
+        await api.DeleteNote(state.activeNoteId);
+        state.notes = state.notes.filter(item => item.id !== state.activeNoteId);
+        state.activeNoteId = state.notes.length ? state.notes[0].id : null;
+        currentRichNoteId = null;
+        state.editorOpen = (state.notesMode === 'focus');
+        showToast('Nota eliminada');
+        renderAll();
+      }
+    });
   };
 
   document.getElementById('ed-title').addEventListener('input', syncEditorToStateAndSave);
@@ -1265,14 +1430,21 @@
     if (!api) return;
     try { const res = await api.ExportMarkdown(); showToast(`Exportadas ${res.count} notas a .md`); } catch (e) { showToast(String(e)); }
   };
-  document.getElementById('btn-reset-settings').onclick = async () => {
-    const api = getAPI();
-    if (!api) return;
-    state.settings = await api.ResetSettings();
-    state.notesMode = state.settings.notes_view_mode || 'hub';
-    applySettingsToUI();
-    renderAll();
-    showToast('Ajustes restablecidos');
+  document.getElementById('btn-reset-settings').onclick = () => {
+    askConfirm({
+      title: '¿Restablecer ajustes?',
+      message: 'Se restaurarán los temas, atajos y pestañas de grafos a sus valores por defecto. Tus notas no se borrarán.',
+      confirmLabel: 'Restablecer',
+      onConfirm: async () => {
+        const api = getAPI();
+        if (!api) return;
+        state.settings = await api.ResetSettings();
+        state.notesMode = state.settings.notes_view_mode || 'hub';
+        applySettingsToUI();
+        renderAll();
+        showToast('Ajustes restablecidos');
+      }
+    });
   };
 
   document.getElementById('graph-zoom-in').onclick = () => { graphZoom = Math.min(2, graphZoom + 0.15); drawGraph(); };
@@ -1289,10 +1461,19 @@
     if (delGtab) {
       e.stopPropagation();
       const id = delGtab.dataset.delGtab;
-      const next = getGraphTabs().filter(t => t.id !== id);
-      if (state.activeGraphTabId === id) state.activeGraphTabId = 'general';
-      await persistSettings({ graph_tabs: next });
-      renderAll();
+      const targetTab = getGraphTabs().find(t => t.id === id);
+      askConfirm({
+        title: '¿Eliminar pestaña de grafo?',
+        message: `¿Estás seguro de que deseas eliminar el grafo "${targetTab ? targetTab.name : ''}"? Tus notas seguirán intactas.`,
+        confirmLabel: 'Eliminar grafo',
+        onConfirm: async () => {
+          const next = getGraphTabs().filter(t => t.id !== id);
+          if (state.activeGraphTabId === id) state.activeGraphTabId = 'general';
+          await persistSettings({ graph_tabs: next });
+          showToast('Grafo eliminado');
+          renderAll();
+        }
+      });
       return;
     }
     const gtab = e.target.closest('[data-gtab]');
@@ -1314,8 +1495,17 @@
     const delRoute = e.target.closest('[data-del-route]');
     if (delRoute) {
       e.stopPropagation();
-      const api = getAPI();
-      if (api) { await api.DeleteShortcut(Number(delRoute.dataset.delRoute)); showToast('Ruta eliminada'); await refreshState(); }
+      const rid = Number(delRoute.dataset.delRoute);
+      const sc = state.shortcuts.find(x => x.id === rid);
+      askConfirm({
+        title: '¿Eliminar ruta o comando?',
+        message: `¿Estás seguro de que deseas eliminar "${sc ? sc.name : 'esta ruta'}"?`,
+        confirmLabel: 'Eliminar ruta',
+        onConfirm: async () => {
+          const api = getAPI();
+          if (api) { await api.DeleteShortcut(rid); showToast('Ruta eliminada'); await refreshState(); }
+        }
+      });
       return;
     }
 
@@ -1333,8 +1523,16 @@
     }
     const bDel = e.target.closest('[data-bridge-del]');
     if (bDel) {
-      const api = getAPI();
-      if (api) { await api.DeleteBridgeItem(Number(bDel.dataset.bridgeDel)); await refreshBridge(); }
+      const bid = Number(bDel.dataset.bridgeDel);
+      askConfirm({
+        title: '¿Eliminar elemento del Puente?',
+        message: '¿Estás seguro de que deseas eliminar este mensaje de la bandeja del Puente?',
+        confirmLabel: 'Eliminar',
+        onConfirm: async () => {
+          const api = getAPI();
+          if (api) { await api.DeleteBridgeItem(bid); showToast('Elemento eliminado'); await refreshBridge(); }
+        }
+      });
       return;
     }
 

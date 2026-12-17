@@ -1009,8 +1009,17 @@ button:disabled {
 .status-ok { color: var(--success); }
 .toast-pill { color: var(--accent); font-weight: 500; }
 
-/* Native Popovers */
+.select-input.compact-select {
+  height: 30px;
+  padding: 0 8px;
+  font-size: 12px;
+  background: var(--card);
+}
+
+/* Native Popovers — positioned right under their trigger button and clamped inside window */
 [popover] {
+  position: fixed;
+  inset: auto;
   margin: 0;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -1018,11 +1027,46 @@ button:disabled {
   color: var(--text);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4);
   padding: 6px;
-  min-width: 175px;
+  min-width: 185px;
+  max-width: calc(100vw - 24px);
+  max-height: min(320px, calc(100vh - 96px));
+  overflow-y: auto;
 }
 [popover]:is(:popover-open, .\:popover-open) { display: block; }
 @supports not selector(:popover-open) {
   [popover]:not(.\:popover-open) { display: none; }
+}
+
+/* Responsive window adaptation (720x480 up to desktop) */
+@media (max-width: 860px) {
+  .graph-preview {
+    width: 220px;
+    padding: 12px;
+  }
+  .scroll-view {
+    padding: 16px;
+  }
+  .header-center {
+    max-width: 260px;
+  }
+}
+
+@media (max-width: 740px) {
+  .graph-body {
+    flex-direction: column;
+  }
+  .graph-preview {
+    width: 100%;
+    max-height: 185px;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+  .cmd-grid {
+    grid-template-columns: 1fr;
+  }
+  .cmd-preview {
+    display: none;
+  }
 }
 
 .pop-item {

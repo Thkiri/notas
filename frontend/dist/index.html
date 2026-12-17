@@ -122,6 +122,34 @@
                 <button type="submit" class="btn-primary">Agregar al flujo ↵</button>
               </div>
             </form>
+
+            <div class="filter-strip">
+              <div class="tab-row">
+                <button data-stream-scope="all" class="stream-scope-btn tab-underline" data-active="true">Todas</button>
+                <button data-stream-scope="pinned" class="stream-scope-btn tab-underline" data-active="false">Fijadas</button>
+                <button data-stream-scope="linked" class="stream-scope-btn tab-underline" data-active="false">Con enlaces</button>
+              </div>
+              <div class="filter-actions">
+                <select id="stream-date-filter" class="select-input compact-select" title="Filtrar por fecha">
+                  <option value="all">Cualquier fecha</option>
+                  <option value="today">Hoy</option>
+                  <option value="7d">Últimos 7 días</option>
+                  <option value="30d">Últimos 30 días</option>
+                </select>
+                <select id="stream-sort-filter" class="select-input compact-select" title="Ordenar flujo">
+                  <option value="newest">Más recientes</option>
+                  <option value="oldest">Más antiguas</option>
+                  <option value="alpha">Nombre A–Z</option>
+                </select>
+                <button id="stream-clear-filters" class="btn-ghost hidden" style="color:var(--link)">Limpiar</button>
+              </div>
+            </div>
+
+            <div class="meta-row">
+              <span id="stream-showing">Mostrando notas</span>
+              <span>Usa el buscador superior para filtrar por nombre o contenido</span>
+            </div>
+
             <div id="stream-tag-bar" class="chip-row"></div>
             <div id="stream-feed"></div>
             <div id="stream-more-wrap" class="hidden" style="text-align:center">
